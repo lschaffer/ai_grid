@@ -181,6 +181,9 @@ class _AiGridState extends State<AiGrid> {
   double? _splitDragStartPos;
   double? _splitDragStartRatio;
   bool _isDraggingSplitter = false;
+  double? _assistantDragStartPos;
+  double? _assistantDragStartWidth;
+  bool _isDraggingAssistantSplitter = false;
 
   AiGridEditMode? _lastEditMode;
   int? _lastEditingRowIndex;
@@ -190,6 +193,9 @@ class _AiGridState extends State<AiGrid> {
   List<AiGridColumn>? _lastColumns;
 
   List<AiGridColumn> get _effectiveColumns {
+    if (widget.dynamicGrid) {
+      return _controller.columns;
+    }
     if (_controller.columns.isNotEmpty) {
       return _controller.columns;
     }
@@ -249,9 +255,14 @@ class _AiGridState extends State<AiGrid> {
 
     final fitColumns = _buildFitColumns();
     _lastColumns = List.of(_effectiveColumns);
-    final isLocalData = widget.dataSource is LocalAiGridDataSource;
+    final isLocalData =
+        (_controller.dataSource ?? widget.dataSource) is LocalAiGridDataSource;
     final initialRows = isLocalData
-        ? (widget.dataSource as LocalAiGridDataSource).data
+        ? ((_controller.dataSource ?? widget.dataSource)
+                as LocalAiGridDataSource)
+            .data
+            .map((r) => Map<String, dynamic>.from(r))
+            .toList()
         : const <Map<String, dynamic>>[];
     _isLoading = !isLocalData && initialRows.isEmpty;
     _fitController = FitGridController<Map<String, dynamic>>(
@@ -273,8 +284,8 @@ class _AiGridState extends State<AiGrid> {
 
     _controller.attach(
       fitController: _fitController,
-      columns: widget.dataSource.columns,
-      dataSource: widget.dataSource,
+      columns: _effectiveColumns,
+      dataSource: _controller.dataSource ?? widget.dataSource,
       notify: false,
     );
 
@@ -287,7 +298,9 @@ class _AiGridState extends State<AiGrid> {
     _controller.addListener(_onControllerStateChangedForAutoSave);
     _controller.addListener(_onControllerChangedForEditing);
     _controller.addListener(_onControllerChanged);
-    if (_controller.showAiAssistant && widget.enableAiAssistant) {
+    if (_controller.showAiAssistant &&
+        !_controller.isAssistantDocked &&
+        widget.enableAiAssistant) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _draggableWindowController.show();
       });
@@ -330,10 +343,11 @@ class _AiGridState extends State<AiGrid> {
   }
 
   void _syncAiAssistantWindowState() {
-    if (_controller.showAiAssistant && !_draggableWindowController.isVisible) {
+    final shouldShowFloating =
+        _controller.showAiAssistant && !_controller.isAssistantDocked;
+    if (shouldShowFloating && !_draggableWindowController.isVisible) {
       _draggableWindowController.show();
-    } else if (!_controller.showAiAssistant &&
-        _draggableWindowController.isVisible) {
+    } else if (!shouldShowFloating && _draggableWindowController.isVisible) {
       _draggableWindowController.hide();
     }
   }
@@ -1055,14 +1069,16 @@ class _AiGridState extends State<AiGrid> {
   }
 
   Future<void> _loadData() async {
-    final isLocalData = widget.dataSource is LocalAiGridDataSource;
+    final activeSource = _controller.dataSource ?? widget.dataSource;
+    final isLocalData = activeSource is LocalAiGridDataSource;
     if (!isLocalData && !_isLoading && mounted) {
       setState(() => _isLoading = true);
     }
-    final rows = await widget.dataSource.fetchRows();
+    final rows = await activeSource.fetchRows();
+    final mutableRows = rows.map((r) => Map<String, dynamic>.from(r)).toList();
     if (mounted) {
       setState(() {
-        _fitController.data.rows = rows;
+        _fitController.data.rows = mutableRows;
         _isLoading = false;
       });
       _restoreInitialSettingsIfNeeded();
@@ -1296,79 +1312,309 @@ class _AiGridState extends State<AiGrid> {
     FitGridThemeData gridTheme,
     bool isLlmConfigured,
   ) {
-    return OverlayWindowStack(
-      windows: [
-        if (widget.enableAiAssistant && isLlmConfigured)
-          DraggableOverlayWindow(
-            key: ValueKey(_draggableWindowController.windowId),
-            controller: _draggableWindowController,
-            title: 'AI Assistant',
-            icon: Icons.auto_awesome,
-            onClose: () => _controller.setAiAssistantVisible(false),
-            config: DraggableWindowConfig(
-              initialWidth: 420.0,
-              initialHeight: 540.0,
-              minWidth: 320.0,
-              minHeight: 280.0,
-              maxWidth: 900.0,
-              maxHeight: 900.0,
-              borderRadius: 12.0,
-              elevation: 10.0,
-              focusedElevation: 18.0,
-              windowBackgroundColor: isDark
-                  ? colorScheme.surfaceContainerHigh
-                  : Colors.white,
-              headerBackgroundColor: isDark
-                  ? colorScheme.surfaceContainerHighest
-                  : const Color(0xFFF1F5F9),
-              borderColor: isDark
-                  ? colorScheme.outlineVariant.withAlpha(90)
-                  : AiGridTheme.borderColor,
-              focusedBorderColor: colorScheme.primary,
-              headerIconColor: colorScheme.primary,
-              headerButtonsColor: colorScheme.onSurfaceVariant,
-              headerTextStyle: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-                color: colorScheme.onSurface,
-                fontFamily: 'Segoe UI',
-              ),
-              resizable: true,
-              enableScrolling: false,
-              contentPadding: EdgeInsets.zero,
-            ),
-            content: widget.assistantBuilder != null
-                ? widget.assistantBuilder!(
-                    context,
-                    _controller,
-                    AiGridSkill.createTools(_controller),
-                  )
-                : AiGridAssistantPanel(
-                    controller: _controller,
-                    aiConfig: widget.aiConfig,
-                    onSendPrompt: widget.onAiPrompt,
-                    embeddedInWindow: true,
-                    dynamicGrid: widget.dynamicGrid,
+    final isDocked =
+        widget.enableAiAssistant &&
+        isLlmConfigured &&
+        _controller.showAiAssistant &&
+        _controller.isAssistantDocked;
+
+    final gridColumn = Column(
+      children: [
+        if (_controller.viewMode != AiGridViewMode.card)
+          AiGridGroupPanel(controller: _controller),
+        Expanded(child: _buildBody(context, gridTheme, isDark)),
+        if (_controller.viewMode != AiGridViewMode.card)
+          _buildSelectionStatusBar(context),
+      ],
+    );
+
+    return Stack(
+      children: [
+        OverlayWindowStack(
+          windows: [
+            if (widget.enableAiAssistant &&
+                isLlmConfigured &&
+                !_controller.isAssistantDocked)
+              DraggableOverlayWindow(
+                key: ValueKey(_draggableWindowController.windowId),
+                controller: _draggableWindowController,
+                title: 'AI Assistant',
+                icon: Icons.auto_awesome,
+                onClose: () => _controller.setAiAssistantVisible(false),
+                config: DraggableWindowConfig(
+                  initialWidth: 420.0,
+                  initialHeight: 540.0,
+                  minWidth: 320.0,
+                  minHeight: 280.0,
+                  maxWidth: 900.0,
+                  maxHeight: 900.0,
+                  borderRadius: 12.0,
+                  elevation: 10.0,
+                  focusedElevation: 18.0,
+                  windowBackgroundColor: isDark
+                      ? colorScheme.surfaceContainerHigh
+                      : Colors.white,
+                  headerBackgroundColor: isDark
+                      ? colorScheme.surfaceContainerHighest
+                      : const Color(0xFFF1F5F9),
+                  borderColor: isDark
+                      ? colorScheme.outlineVariant.withAlpha(90)
+                      : AiGridTheme.borderColor,
+                  focusedBorderColor: colorScheme.primary,
+                  headerIconColor: colorScheme.primary,
+                  headerButtonsColor: colorScheme.onSurfaceVariant,
+                  headerTextStyle: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: colorScheme.onSurface,
+                    fontFamily: 'Segoe UI',
                   ),
+                  resizable: true,
+                  enableScrolling: false,
+                  contentPadding: EdgeInsets.zero,
+                ),
+                content: widget.assistantBuilder != null
+                    ? widget.assistantBuilder!(
+                        context,
+                        _controller,
+                        AiGridSkill.createTools(_controller),
+                      )
+                    : AiGridAssistantPanel(
+                        controller: _controller,
+                        aiConfig: widget.aiConfig,
+                        onSendPrompt: widget.onAiPrompt,
+                        embeddedInWindow: true,
+                        dynamicGrid: widget.dynamicGrid,
+                      ),
+              ),
+          ],
+          child: Column(
+            children: [
+              if (widget.showToolbar)
+                AiGridToolbar(
+                  controller: _controller,
+                  enableAiAssistant: widget.enableAiAssistant,
+                  isLlmConfigured: isLlmConfigured,
+                  hideIfNoLlm: widget.aiConfig?.hideAiAssistantIfNoLlm ?? false,
+                  onRefresh: _loadData,
+                  dynamicGrid: widget.dynamicGrid,
+                ),
+              Expanded(
+                child: isDocked
+                    ? LayoutBuilder(
+                        builder: (context, constraints) {
+                          const splitterWidth = 8.0;
+                          const minAssistantWidth = 280.0;
+                          const minGridWidth = 220.0;
+                          final availableForAssistant = (constraints.maxWidth -
+                                  minGridWidth -
+                                  splitterWidth)
+                              .clamp(minAssistantWidth, 900.0);
+                          final effectiveWidth = _controller.assistantWidth
+                              .clamp(minAssistantWidth, availableForAssistant);
+                          final isLeft = _controller.assistantDockMode ==
+                              AiGridAssistantDockMode.left;
+
+                          final dockedAssistant = SizedBox(
+                            width: effectiveWidth,
+                            child: widget.assistantBuilder != null
+                                ? widget.assistantBuilder!(
+                                    context,
+                                    _controller,
+                                    AiGridSkill.createTools(_controller),
+                                  )
+                                : AiGridAssistantPanel(
+                                    controller: _controller,
+                                    aiConfig: widget.aiConfig,
+                                    onSendPrompt: widget.onAiPrompt,
+                                    embeddedInWindow: false,
+                                    isDocked: true,
+                                    minDockedWidth: minAssistantWidth,
+                                    maxDockedWidth: availableForAssistant,
+                                    dynamicGrid: widget.dynamicGrid,
+                                  ),
+                          );
+
+                          final splitter = _buildAssistantSplitter(
+                            context: context,
+                            isDark: isDark,
+                            effectiveWidth: effectiveWidth,
+                            minWidth: minAssistantWidth,
+                            maxWidth: availableForAssistant,
+                            isLeft: isLeft,
+                          );
+
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: isLeft
+                                ? [
+                                    dockedAssistant,
+                                    splitter,
+                                    Expanded(child: gridColumn),
+                                  ]
+                                : [
+                                    Expanded(child: gridColumn),
+                                    splitter,
+                                    dockedAssistant,
+                                  ],
+                          );
+                        },
+                      )
+                    : gridColumn,
+              ),
+            ],
+          ),
+        ),
+        if (widget.enableAiAssistant &&
+            isLlmConfigured &&
+            !_controller.isAssistantDocked)
+          ListenableBuilder(
+            listenable: _draggableWindowController,
+            builder: (context, _) {
+              if (!_draggableWindowController.isVisible) {
+                return const SizedBox.shrink();
+              }
+              final pos = _draggableWindowController.position;
+              final size = _draggableWindowController.size;
+              final isMin = _draggableWindowController.isMinimized;
+              final rightOffset = isMin ? 68.0 : 108.0;
+              final leftPos = (pos.dx + size.width - rightOffset - 60.0)
+                  .clamp(pos.dx + 120.0, pos.dx + size.width - rightOffset);
+
+              return Positioned(
+                left: leftPos,
+                top: pos.dy + (isMin ? 8.0 : 10.0),
+                child: Material(
+                  color: Colors.transparent,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Tooltip(
+                        message: 'Attach to Left Side',
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () => _controller.dockAssistantLeft(),
+                          child: SizedBox(
+                            width: 28,
+                            height: 28,
+                            child: Icon(
+                              Icons.align_horizontal_left_rounded,
+                              size: 17,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Tooltip(
+                        message: 'Attach to Right Side',
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () => _controller.dockAssistantRight(),
+                          child: SizedBox(
+                            width: 28,
+                            height: 28,
+                            child: Icon(
+                              Icons.align_horizontal_right_rounded,
+                              size: 17,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
       ],
-      child: Column(
-        children: [
-          if (widget.showToolbar)
-            AiGridToolbar(
-              controller: _controller,
-              enableAiAssistant: widget.enableAiAssistant,
-              isLlmConfigured: isLlmConfigured,
-              hideIfNoLlm: widget.aiConfig?.hideAiAssistantIfNoLlm ?? false,
-              onRefresh: _loadData,
-              dynamicGrid: widget.dynamicGrid,
+    );
+  }
+
+  Widget _buildAssistantSplitter({
+    required BuildContext context,
+    required bool isDark,
+    required double effectiveWidth,
+    required double minWidth,
+    required double maxWidth,
+    required bool isLeft,
+  }) {
+    final theme = Theme.of(context);
+    const splitterWidth = 8.0;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.resizeColumn,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onHorizontalDragStart: (details) {
+          setState(() {
+            _isDraggingAssistantSplitter = true;
+            _assistantDragStartPos = details.globalPosition.dx;
+            _assistantDragStartWidth = effectiveWidth;
+          });
+        },
+        onHorizontalDragUpdate: (details) {
+          if (_assistantDragStartPos != null &&
+              _assistantDragStartWidth != null) {
+            final dx = details.globalPosition.dx - _assistantDragStartPos!;
+            final delta = isLeft ? dx : -dx;
+            final newWidth = (_assistantDragStartWidth! + delta).clamp(
+              minWidth,
+              maxWidth,
+            );
+            _controller.setAssistantWidth(newWidth);
+          }
+        },
+        onHorizontalDragEnd: (_) {
+          setState(() {
+            _isDraggingAssistantSplitter = false;
+            _assistantDragStartPos = null;
+            _assistantDragStartWidth = null;
+          });
+        },
+        onHorizontalDragCancel: () {
+          setState(() {
+            _isDraggingAssistantSplitter = false;
+            _assistantDragStartPos = null;
+            _assistantDragStartWidth = null;
+          });
+        },
+        child: Container(
+          width: splitterWidth,
+          decoration: BoxDecoration(
+            color: _isDraggingAssistantSplitter
+                ? (isDark ? const Color(0xFF37373D) : const Color(0xFFE2E8F0))
+                : (isDark ? const Color(0xFF252526) : const Color(0xFFF1F5F9)),
+            border: Border(
+              left: BorderSide(
+                color: _isDraggingAssistantSplitter
+                    ? theme.colorScheme.primary.withValues(alpha: 0.5)
+                    : (isDark
+                          ? const Color(0xFF333333)
+                          : const Color(0xFFE2E8F0)),
+              ),
+              right: BorderSide(
+                color: _isDraggingAssistantSplitter
+                    ? theme.colorScheme.primary.withValues(alpha: 0.5)
+                    : (isDark
+                          ? const Color(0xFF333333)
+                          : const Color(0xFFE2E8F0)),
+              ),
             ),
-          if (_controller.viewMode != AiGridViewMode.card)
-            AiGridGroupPanel(controller: _controller),
-          Expanded(child: _buildBody(context, gridTheme, isDark)),
-          if (_controller.viewMode != AiGridViewMode.card)
-            _buildSelectionStatusBar(context),
-        ],
+          ),
+          child: Center(
+            child: Container(
+              width: 2,
+              height: 36,
+              decoration: BoxDecoration(
+                color: _isDraggingAssistantSplitter
+                    ? theme.colorScheme.primary
+                    : (isDark ? Colors.grey[600] : Colors.grey[400]),
+                borderRadius: BorderRadius.circular(1),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

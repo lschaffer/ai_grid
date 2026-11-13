@@ -85,6 +85,14 @@ enum AiGridFeatureSkill {
     displayName: 'Mobile Card View & Actions',
     description:
         'Mobile card feed view, swipe actions, and contextual AI menu quick triggers.',
+  ),
+
+  /// Web search, webpage Markdown extraction, and free prompt-driven table definition from web research.
+  webResearch(
+    id: 'web_research',
+    displayName: 'Web Research & Tables',
+    description:
+        'Search the public web, fetch web pages as Markdown, and freely define dynamic DataGrids from web data.',
   );
 
   final String id;

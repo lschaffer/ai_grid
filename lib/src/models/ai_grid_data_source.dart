@@ -28,7 +28,7 @@ class LocalAiGridDataSource extends AiGridDataSource {
   LocalAiGridDataSource({
     required this.columns,
     required List<Map<String, dynamic>> initialData,
-  }) : _data = List<Map<String, dynamic>>.from(initialData);
+  }) : _data = initialData.map((r) => Map<String, dynamic>.from(r)).toList();
 
   @override
   int get totalRowCount => _data.length;
@@ -38,7 +38,7 @@ class LocalAiGridDataSource extends AiGridDataSource {
 
   /// Updates or replaces the local dataset and notifies listeners.
   void setData(List<Map<String, dynamic>> newData) {
-    _data = List<Map<String, dynamic>>.from(newData);
+    _data = newData.map((r) => Map<String, dynamic>.from(r)).toList();
     notifyListeners();
   }
 

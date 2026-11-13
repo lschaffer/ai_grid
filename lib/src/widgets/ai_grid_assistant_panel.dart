@@ -15,11 +15,15 @@ import '../controllers/ai_grid_controller.dart';
 import '../data/clipboard_content_service.dart';
 import '../data/pdf_table_extractor.dart';
 import '../data/excel_table_parser.dart';
+import '../data/web_table_fetcher.dart';
+import '../config/ai_grid_dynamic_storage.dart';
+import '../models/ai_grid_dynamic_datasource.dart';
 import '../models/ai_grid_column.dart';
 import '../models/ai_grid_feature_skill.dart';
+import '../models/ai_grid_view_mode.dart';
 import '../theme/ai_grid_theme.dart';
 
-/// Floating AI Assistant panel providing interactive conversation,
+/// Floating or docked AI Assistant panel providing interactive conversation,
 /// automated tool execution via `McpAgentEngine`, and smart dynamic suggestion chips.
 class AiGridAssistantPanel extends StatefulWidget {
   final AiGridController controller;
@@ -27,6 +31,9 @@ class AiGridAssistantPanel extends StatefulWidget {
   final Future<void> Function(String prompt)? onSendPrompt;
   final bool embeddedInWindow;
   final bool isFullScreen;
+  final bool isDocked;
+  final double minDockedWidth;
+  final double maxDockedWidth;
   final bool dynamicGrid;
 
   const AiGridAssistantPanel({
@@ -36,6 +43,9 @@ class AiGridAssistantPanel extends StatefulWidget {
     this.onSendPrompt,
     this.embeddedInWindow = false,
     this.isFullScreen = false,
+    this.isDocked = false,
+    this.minDockedWidth = 280.0,
+    this.maxDockedWidth = 720.0,
     this.dynamicGrid = false,
   });
 
@@ -49,6 +59,24 @@ class _AiGridAssistantPanelState extends State<AiGridAssistantPanel> {
   final List<_AssistantMessage> _messages = [];
   final List<MessageAttachment> _attachments = [];
   bool _isLoading = false;
+  int _activeRunToken = 0;
+
+  void _cancelGeneration() {
+    if (!_isLoading) return;
+    _activeRunToken++;
+    setState(() {
+      _isLoading = false;
+      _messages.add(
+        _AssistantMessage(
+          title: 'Stopped',
+          description: 'Assistant execution cancelled by user.',
+          isUser: false,
+        ),
+      );
+    });
+    _syncHistoryToController();
+    _scrollToBottom();
+  }
 
   void _copyToClipboard(BuildContext context, String text) {
     if (text.trim().isEmpty) return;
@@ -106,6 +134,15 @@ class _AiGridAssistantPanelState extends State<AiGridAssistantPanel> {
       widget.dynamicGrid || widget.controller.activeDynamicDatasource != null;
 
   void _initDefaultSuggestions() {
+    if (widget.controller.assistantHistory.isNotEmpty) {
+      _messages
+        ..clear()
+        ..addAll(
+          widget.controller.assistantHistory.map(_AssistantMessage.fromJson),
+        );
+      return;
+    }
+
     final llm =
         widget.aiConfig?.llmConfig ?? AiGridEnvLoader.createLlmConfigFromEnv();
     final modelName = llm != null && llm.isConfigured
@@ -134,10 +171,18 @@ class _AiGridAssistantPanelState extends State<AiGridAssistantPanel> {
         isSystem: true,
       ),
     );
+    _syncHistoryToController();
+  }
+
+  void _syncHistoryToController() {
+    widget.controller.assistantHistory
+      ..clear()
+      ..addAll(_messages.map((m) => m.toJson()));
   }
 
   @override
   void dispose() {
+    _syncHistoryToController();
     widget.controller.pendingAiPrompt.removeListener(_onPendingAiPromptChanged);
     _scrollController.dispose();
     _textCtrl.dispose();
@@ -261,9 +306,11 @@ class _AiGridAssistantPanelState extends State<AiGridAssistantPanel> {
   }
 
   Future<void> _handleSend() async {
+    if (_isLoading) return;
     final text = _textCtrl.text.trim();
     if (text.isEmpty && _attachments.isEmpty) return;
 
+    final runToken = ++_activeRunToken;
     final attachmentsToSend = List<MessageAttachment>.from(_attachments);
     final displayText = text.isNotEmpty
         ? text
@@ -275,6 +322,7 @@ class _AiGridAssistantPanelState extends State<AiGridAssistantPanel> {
       _attachments.clear();
     });
     _textCtrl.clear();
+    _syncHistoryToController();
     _scrollToBottom();
 
     try {
@@ -286,13 +334,18 @@ class _AiGridAssistantPanelState extends State<AiGridAssistantPanel> {
             AiGridEnvLoader.createLlmConfigFromEnv();
 
         if (llm != null && llm.isConfigured) {
-          await _executeWithAgentsEngine(displayText, attachmentsToSend, llm);
+          await _executeWithAgentsEngine(
+            displayText,
+            attachmentsToSend,
+            llm,
+            runToken,
+          );
         } else {
           _executeLocalHeuristic(displayText);
         }
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && runToken == _activeRunToken) {
         setState(() {
           _messages.add(
             _AssistantMessage(
@@ -304,10 +357,11 @@ class _AiGridAssistantPanelState extends State<AiGridAssistantPanel> {
         });
       }
     } finally {
-      if (mounted) {
+      if (mounted && runToken == _activeRunToken) {
         setState(() {
           _isLoading = false;
         });
+        _syncHistoryToController();
       }
     }
   }
@@ -316,6 +370,7 @@ class _AiGridAssistantPanelState extends State<AiGridAssistantPanel> {
     String prompt,
     List<MessageAttachment> attachments,
     LlmConfig config,
+    int runToken,
   ) async {
     final parts = <ChatContentPart>[TextPart(prompt)];
 
@@ -413,7 +468,7 @@ class _AiGridAssistantPanelState extends State<AiGridAssistantPanel> {
     await engine.run(
       'ai_grid_agent',
       onToolResult: (toolName, params, result) {
-        if (!mounted) return;
+        if (!mounted || runToken != _activeRunToken) return;
         setState(() {
           _messages.add(
             _AssistantMessage(
@@ -425,19 +480,21 @@ class _AiGridAssistantPanelState extends State<AiGridAssistantPanel> {
             ),
           );
         });
+        _syncHistoryToController();
         _scrollToBottom();
       },
       onAssistantResult: (p, response) {
-        if (!mounted) return;
+        if (!mounted || runToken != _activeRunToken) return;
         setState(() {
           _messages.add(
             _AssistantMessage(description: response, isUser: false),
           );
         });
+        _syncHistoryToController();
         _scrollToBottom();
       },
       onError: (err) {
-        if (!mounted) return;
+        if (!mounted || runToken != _activeRunToken) return;
         final errStr = err.toString();
         final isCors =
             errStr.contains('Failed to fetch') ||
@@ -453,6 +510,7 @@ class _AiGridAssistantPanelState extends State<AiGridAssistantPanel> {
             ),
           );
         });
+        _syncHistoryToController();
         _scrollToBottom();
       },
     );
@@ -460,6 +518,125 @@ class _AiGridAssistantPanelState extends State<AiGridAssistantPanel> {
 
   void _executeLocalHeuristic(String prompt) {
     final lower = prompt.toLowerCase();
+
+    // Web Research / URL Heuristic Ingestion
+    final urlMatch = RegExp(r'https?://[^\s]+').firstMatch(prompt);
+    if (urlMatch != null &&
+        (lower.contains('table') ||
+            lower.contains('fetch') ||
+            lower.contains('extract') ||
+            lower.contains('create') ||
+            lower.contains('load') ||
+            lower.contains('get'))) {
+      final url = urlMatch.group(0)!;
+      _messages.add(
+        _AssistantMessage(
+          title: 'Web Research Ingestion',
+          description: 'Fetching and extracting tabular data from $url...',
+          isUser: false,
+        ),
+      );
+      _scrollToBottom();
+
+      WebTableFetcher.fetch(url).then((res) async {
+        if (!mounted) return;
+        if (res.rows.isNotEmpty) {
+          final domain = Uri.tryParse(url)?.host.replaceAll('.', '_') ?? 'web';
+          final name =
+              'web_${domain}_${DateTime.now().millisecondsSinceEpoch % 10000}';
+          final title = 'Web Table: ${Uri.tryParse(url)?.host ?? url}';
+          final cols = res.columns.isNotEmpty
+              ? res.columns
+                  .map((c) => AiGridDynamicColumnModel(
+                        field: c.field,
+                        title: c.title,
+                        type: c.type,
+                        editable: true,
+                      ))
+                  .toList()
+              : res.rows.first.keys
+                  .map((k) => AiGridDynamicColumnModel(
+                        field: k,
+                        title: k,
+                        type: AiGridColumnType.text,
+                        editable: true,
+                      ))
+                  .toList();
+
+          final modelName = '${name}_mdl.yaml';
+          final datasourceName = '$name.json';
+          final now = DateTime.now();
+          final dynamicModel = AiGridDynamicModel(
+            modelName: modelName,
+            datasourceName: datasourceName,
+            title: title,
+            isReadonly: false,
+            sourceType: 'web_research',
+            sourceOrigin: url,
+            createdAt: now,
+            columns: cols,
+          );
+          final desc = AiGridDynamicDescriptor(
+            name: name,
+            modelName: modelName,
+            datasourceName: datasourceName,
+            title: title,
+            sourceType: 'web_research',
+            sourceOrigin: url,
+            isReadonly: false,
+            createdAt: now,
+            updatedAt: now,
+            rowCount: res.rows.length,
+          );
+          await AiGridDynamicStorage.saveDatasource(
+            descriptor: desc,
+            model: dynamicModel,
+            rows: res.rows,
+          );
+          widget.controller.loadDynamicDatasource(
+            desc,
+            dynamicModel.toColumns(),
+            res.rows,
+          );
+          setState(() {
+            _messages.add(
+              _AssistantMessage(
+                title: 'Table Created from Web',
+                description:
+                    'Loaded ${res.rows.length} rows and ${cols.length} columns from $url into the interactive DataGrid.',
+                isUser: false,
+              ),
+            );
+          });
+          _scrollToBottom();
+        } else {
+          setState(() {
+            _messages.add(
+              _AssistantMessage(
+                title: 'No Tables Found',
+                description:
+                    'Could not detect structured tabular rows at $url.',
+                isUser: false,
+              ),
+            );
+          });
+          _scrollToBottom();
+        }
+      }).catchError((err) {
+        if (!mounted) return;
+        setState(() {
+          _messages.add(
+            _AssistantMessage(
+              title: 'Web Ingestion Failed',
+              description: err.toString(),
+              isUser: false,
+            ),
+          );
+        });
+        _scrollToBottom();
+      });
+      return;
+    }
 
     if (lower.contains('clear') || lower.contains('reset')) {
       widget.controller.reset();
@@ -761,9 +938,14 @@ class _AiGridAssistantPanelState extends State<AiGridAssistantPanel> {
         ? colorScheme.outlineVariant.withAlpha(90)
         : AiGridTheme.borderColor;
 
+    _syncHistoryToController();
     final content = Column(
       children: [
-        if (!widget.embeddedInWindow) _buildHeader(context),
+        if (!widget.embeddedInWindow)
+          ListenableBuilder(
+            listenable: widget.controller,
+            builder: (context, _) => _buildHeader(context),
+          ),
         ListenableBuilder(
           listenable: widget.controller,
           builder: (context, _) => _buildSkillsDock(context),
@@ -778,7 +960,7 @@ class _AiGridAssistantPanelState extends State<AiGridAssistantPanel> {
       return content;
     }
 
-    if (widget.isFullScreen) {
+    if (widget.isFullScreen || widget.isDocked) {
       return Container(color: panelBg, child: content);
     }
 
@@ -804,14 +986,28 @@ class _AiGridAssistantPanelState extends State<AiGridAssistantPanel> {
   Widget _buildHeader(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final dockMode = widget.controller.assistantDockMode;
+    final isFlat = widget.isFullScreen || widget.isDocked;
+
+    final effectiveMin = widget.minDockedWidth;
+    final effectiveMax = widget.maxDockedWidth > effectiveMin
+        ? widget.maxDockedWidth
+        : effectiveMin + 100.0;
+    final currentWidth = widget.controller.assistantWidth.clamp(
+      effectiveMin,
+      effectiveMax,
+    );
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: widget.isDocked ? 6 : 10,
+      ),
       decoration: BoxDecoration(
         color: isDark
             ? colorScheme.surfaceContainerHighest
             : const Color(0xFFF8FAFC),
-        borderRadius: widget.isFullScreen
+        borderRadius: isFlat
             ? BorderRadius.zero
             : const BorderRadius.only(
                 topLeft: Radius.circular(12),
@@ -826,39 +1022,167 @@ class _AiGridAssistantPanelState extends State<AiGridAssistantPanel> {
           ),
         ),
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          if (widget.isFullScreen) ...[
-            IconButton(
-              icon: const Icon(Icons.arrow_back, size: 18),
-              onPressed: () => widget.controller.setAiAssistantVisible(false),
-              tooltip: 'Back to Data Grid',
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(),
-              color: colorScheme.onSurfaceVariant,
+          Row(
+            children: [
+              if (widget.isFullScreen) ...[
+                IconButton(
+                  icon: const Icon(Icons.arrow_back, size: 18),
+                  onPressed: () =>
+                      widget.controller.setAiAssistantVisible(false),
+                  tooltip: 'Back to Data Grid',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 8),
+              ],
+              Icon(Icons.auto_awesome, size: 17, color: colorScheme.primary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'AI Assistant',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.bold,
+                    color: colorScheme.onSurface,
+                    fontFamily: 'Segoe UI',
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (!widget.isFullScreen) ...[
+                _buildDockActionIcon(
+                  context: context,
+                  icon: Icons.align_horizontal_left_rounded,
+                  tooltip: 'Attach to Left Side',
+                  isActive: dockMode == AiGridAssistantDockMode.left,
+                  onTap: () => widget.controller.dockAssistantLeft(),
+                ),
+                const SizedBox(width: 2),
+                _buildDockActionIcon(
+                  context: context,
+                  icon: Icons.align_horizontal_right_rounded,
+                  tooltip: 'Attach to Right Side',
+                  isActive: dockMode == AiGridAssistantDockMode.right,
+                  onTap: () => widget.controller.dockAssistantRight(),
+                ),
+                const SizedBox(width: 2),
+                if (widget.controller.isAssistantDocked) ...[
+                  _buildDockActionIcon(
+                    context: context,
+                    icon: Icons.open_in_new_rounded,
+                    tooltip: 'Detach (Floating Window)',
+                    isActive: false,
+                    onTap: () => widget.controller.detachAssistant(),
+                  ),
+                  const SizedBox(width: 4),
+                ],
+              ],
+              IconButton(
+                icon: const Icon(Icons.close, size: 18),
+                tooltip: 'Close AI Assistant',
+                onPressed: () =>
+                    widget.controller.setAiAssistantVisible(false),
+                padding: const EdgeInsets.all(2),
+                constraints: const BoxConstraints(),
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ],
+          ),
+          if (widget.isDocked) ...[
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Icon(
+                  Icons.swap_horiz_rounded,
+                  size: 14,
+                  color: colorScheme.primary,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  'Width:',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                Expanded(
+                  child: SliderTheme(
+                    data: SliderTheme.of(context).copyWith(
+                      trackHeight: 3.0,
+                      thumbShape: const RoundSliderThumbShape(
+                        enabledThumbRadius: 6.0,
+                      ),
+                      overlayShape: const RoundSliderOverlayShape(
+                        overlayRadius: 11.0,
+                      ),
+                    ),
+                    child: Slider(
+                      value: currentWidth,
+                      min: effectiveMin,
+                      max: effectiveMax,
+                      onChanged: (v) =>
+                          widget.controller.setAssistantWidth(v),
+                    ),
+                  ),
+                ),
+                Text(
+                  '${currentWidth.round()} px',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: colorScheme.primary,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
           ],
-          Icon(Icons.auto_awesome, size: 18, color: colorScheme.primary),
-          const SizedBox(width: 8),
-          Text(
-            'AI Assistant',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: colorScheme.onSurface,
-              fontFamily: 'Segoe UI',
-            ),
-          ),
-          const Spacer(),
-          IconButton(
-            icon: const Icon(Icons.close, size: 18),
-            onPressed: () => widget.controller.setAiAssistantVisible(false),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
-            color: colorScheme.onSurfaceVariant,
-          ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildDockActionIcon({
+    required BuildContext context,
+    required IconData icon,
+    required String tooltip,
+    required bool isActive,
+    required VoidCallback onTap,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(6),
+        child: Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: isActive
+                ? colorScheme.primary.withValues(alpha: isDark ? 0.25 : 0.14)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(6),
+            border: isActive
+                ? Border.all(
+                    color: colorScheme.primary.withValues(alpha: 0.5),
+                    width: 1,
+                  )
+                : null,
+          ),
+          child: Icon(
+            icon,
+            size: 16,
+            color: isActive
+                ? colorScheme.primary
+                : colorScheme.onSurfaceVariant,
+          ),
+        ),
       ),
     );
   }
@@ -884,103 +1208,135 @@ class _AiGridAssistantPanelState extends State<AiGridAssistantPanel> {
           ),
         ),
       ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.extension_outlined,
-                  size: 13,
-                  color: colorScheme.primary,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  'Skills:',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(width: 6),
-              ],
-            ),
-            for (final skill in AiGridFeatureSkill.values) ...[
-              () {
-                final isActive = activeSkills.contains(skill);
-                return Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: Tooltip(
-                    message: skill.isAlwaysOn
-                        ? '${skill.displayName} (Always Active)'
-                        : (isActive
-                            ? 'Click to deactivate ${skill.displayName}'
-                            : 'Click to activate ${skill.displayName}'),
-                    child: InkWell(
-                      onTap: skill.isAlwaysOn
-                          ? null
-                          : () => widget.controller.toggleSkill(skill),
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isActive
-                              ? colorScheme.primary.withValues(
-                                  alpha: isDark ? 0.25 : 0.12,
-                                )
-                              : (isDark
-                                  ? Colors.white10
-                                  : Colors.black.withValues(alpha: 0.04)),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: isActive
-                                ? colorScheme.primary.withValues(alpha: 0.6)
-                                : (isDark ? Colors.white12 : Colors.black12),
-                            width: isActive ? 1.0 : 0.8,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (isActive)
-                              Padding(
-                                padding: const EdgeInsets.only(right: 3),
-                                child: Icon(
-                                  Icons.check,
-                                  size: 10,
-                                  color: colorScheme.primary,
-                                ),
-                              ),
-                            Text(
-                              skill.displayName,
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: isActive
-                                    ? FontWeight.w600
-                                    : FontWeight.normal,
-                                color: isActive
-                                    ? colorScheme.primary
-                                    : colorScheme.onSurfaceVariant.withValues(
-                                        alpha: 0.8,
-                                      ),
-                              ),
-                            ),
-                          ],
+      child: Row(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.extension_outlined,
+                        size: 13,
+                        color: colorScheme.primary,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Skills:',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: colorScheme.onSurfaceVariant,
                         ),
                       ),
-                    ),
+                      const SizedBox(width: 6),
+                    ],
                   ),
-                );
-              }(),
-            ],
+                  for (final skill in AiGridFeatureSkill.values) ...[
+                    () {
+                      final isActive = activeSkills.contains(skill);
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 4),
+                        child: Tooltip(
+                          message: skill.isAlwaysOn
+                              ? '${skill.displayName} (Always Active)'
+                              : (isActive
+                                  ? 'Click to deactivate ${skill.displayName}'
+                                  : 'Click to activate ${skill.displayName}'),
+                          child: InkWell(
+                            onTap: skill.isAlwaysOn
+                                ? null
+                                : () => widget.controller.toggleSkill(skill),
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isActive
+                                    ? colorScheme.primary.withValues(
+                                        alpha: isDark ? 0.25 : 0.12,
+                                      )
+                                    : (isDark
+                                        ? Colors.white10
+                                        : Colors.black.withValues(alpha: 0.04)),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: isActive
+                                      ? colorScheme.primary.withValues(
+                                          alpha: 0.6,
+                                        )
+                                      : (isDark
+                                          ? Colors.white12
+                                          : Colors.black12),
+                                  width: isActive ? 1.0 : 0.8,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (isActive)
+                                    Padding(
+                                      padding: const EdgeInsets.only(right: 3),
+                                      child: Icon(
+                                        Icons.check,
+                                        size: 10,
+                                        color: colorScheme.primary,
+                                      ),
+                                    ),
+                                  Text(
+                                    skill.displayName,
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: isActive
+                                          ? FontWeight.w600
+                                          : FontWeight.normal,
+                                      color: isActive
+                                          ? colorScheme.primary
+                                          : colorScheme.onSurfaceVariant
+                                              .withValues(alpha: 0.8),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }(),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          if (widget.embeddedInWindow) ...[
+            Container(
+              width: 1,
+              height: 18,
+              margin: const EdgeInsets.symmetric(horizontal: 6),
+              color: isDark ? Colors.white12 : Colors.black12,
+            ),
+            _buildDockActionIcon(
+              context: context,
+              icon: Icons.align_horizontal_left_rounded,
+              tooltip: 'Attach to Left Side',
+              isActive: false,
+              onTap: () => widget.controller.dockAssistantLeft(),
+            ),
+            const SizedBox(width: 2),
+            _buildDockActionIcon(
+              context: context,
+              icon: Icons.align_horizontal_right_rounded,
+              tooltip: 'Attach to Right Side',
+              isActive: false,
+              onTap: () => widget.controller.dockAssistantRight(),
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -1130,6 +1486,7 @@ class _AiGridAssistantPanelState extends State<AiGridAssistantPanel> {
   }
 
   void _sendPresetPrompt(String prompt) {
+    if (_isLoading) return;
     _textCtrl.text = prompt;
     _handleSend();
   }
@@ -1247,6 +1604,16 @@ class _AiGridAssistantPanelState extends State<AiGridAssistantPanel> {
             _buildChip(context, '📎 Attach File', _pickAttachments),
             _buildChip(context, '📋 Paste Clipboard', _handleClipboardPaste),
           ],
+          if (isDynamic ||
+              widget.controller.activeSkills
+                  .contains(AiGridFeatureSkill.webResearch))
+            _buildChip(context, '🌐 Research Web Table', () {
+              _textCtrl.text =
+                  'Research top 10 electric vehicles by battery range and create a table';
+              _textCtrl.selection = TextSelection.fromPosition(
+                TextPosition(offset: _textCtrl.text.length),
+              );
+            }),
           if (numCol != null)
             _buildChip(context, '📊 Avg ${numCol.title}', () {
               final result = widget.controller.calculate(
@@ -1296,28 +1663,31 @@ class _AiGridAssistantPanelState extends State<AiGridAssistantPanel> {
     final isDark = theme.brightness == Brightness.dark;
     final colorScheme = theme.colorScheme;
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: isDark
-              ? colorScheme.surfaceContainerHighest
-              : const Color(0xFFF1F5F9),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
+    return Opacity(
+      opacity: _isLoading ? 0.5 : 1.0,
+      child: InkWell(
+        onTap: _isLoading ? null : onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
             color: isDark
-                ? colorScheme.outlineVariant.withAlpha(60)
-                : AiGridTheme.borderColor,
+                ? colorScheme.surfaceContainerHighest
+                : const Color(0xFFF1F5F9),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isDark
+                  ? colorScheme.outlineVariant.withAlpha(60)
+                  : AiGridTheme.borderColor,
+            ),
           ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w500,
-            color: colorScheme.onSurface,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              color: colorScheme.onSurface,
+            ),
           ),
         ),
       ),
@@ -1482,10 +1852,12 @@ class _AiGridAssistantPanelState extends State<AiGridAssistantPanel> {
             color: isDark
                 ? colorScheme.surfaceContainerHighest
                 : const Color(0xFFF8FAFC),
-            borderRadius: const BorderRadius.only(
-              bottomLeft: Radius.circular(12),
-              bottomRight: Radius.circular(12),
-            ),
+            borderRadius: (widget.isFullScreen || widget.isDocked)
+                ? BorderRadius.zero
+                : const BorderRadius.only(
+                    bottomLeft: Radius.circular(12),
+                    bottomRight: Radius.circular(12),
+                  ),
             border: Border(
               top: BorderSide(
                 color: isDark
@@ -1575,25 +1947,41 @@ class _AiGridAssistantPanelState extends State<AiGridAssistantPanel> {
                   ),
                 ),
               ),
-              IconButton(
-                icon: _isLoading
-                    ? SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: colorScheme.primary,
-                        ),
-                      )
-                    : Icon(
-                        Icons.arrow_forward,
-                        size: 18,
-                        color: colorScheme.primary,
-                      ),
-                onPressed: _isLoading ? null : _handleSend,
-                constraints: const BoxConstraints(),
-                padding: const EdgeInsets.all(6),
-              ),
+              if (_isLoading) ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: colorScheme.primary,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(
+                    Icons.stop_circle_outlined,
+                    size: 20,
+                    color: Colors.redAccent,
+                  ),
+                  tooltip: 'Stop generation',
+                  onPressed: _cancelGeneration,
+                  constraints: const BoxConstraints(),
+                  padding: const EdgeInsets.all(6),
+                ),
+              ] else
+                IconButton(
+                  icon: Icon(
+                    Icons.arrow_forward,
+                    size: 18,
+                    color: colorScheme.primary,
+                  ),
+                  tooltip: 'Send prompt',
+                  onPressed: _handleSend,
+                  constraints: const BoxConstraints(),
+                  padding: const EdgeInsets.all(6),
+                ),
             ],
           ),
         ),
@@ -1616,4 +2004,22 @@ class _AssistantMessage {
     this.isUser = false,
     this.isSystem = false,
   });
+
+  Map<String, dynamic> toJson() => {
+    if (text != null) 'text': text,
+    if (title != null) 'title': title,
+    if (description != null) 'description': description,
+    'isUser': isUser,
+    'isSystem': isSystem,
+  };
+
+  factory _AssistantMessage.fromJson(Map<String, dynamic> json) {
+    return _AssistantMessage(
+      text: json['text'] as String?,
+      title: json['title'] as String?,
+      description: json['description'] as String?,
+      isUser: json['isUser'] == true,
+      isSystem: json['isSystem'] == true,
+    );
+  }
 }

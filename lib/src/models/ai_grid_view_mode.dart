@@ -9,6 +9,18 @@ enum AiGridViewMode {
   card,
 }
 
+/// Docking position of the AI Assistant panel on desktop viewports.
+enum AiGridAssistantDockMode {
+  /// Floating draggable overlay window (default).
+  floating,
+
+  /// Attached (docked) to the left side of the DataGrid with a resizable width.
+  left,
+
+  /// Attached (docked) to the right side of the DataGrid with a resizable width.
+  right,
+}
+
 /// Configuration options for the responsive Card / Feed view in [AiGrid].
 class AiGridCardViewOptions {
   /// Field name to display as the primary title of each card.

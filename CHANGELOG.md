@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.13.2
+
+* **Dockable & Resizable AI Assistant (`AiGridAssistantDockMode`)**:
+  * Attach the floating AI Assistant dialog to either the **Left** or **Right** side of the DataGrid.
+  * Adjust the docked assistant width via a built-in **horizontal width slider** in the assistant top bar or by dragging the **vertical resize splitter** between the assistant and the grid.
+  * Added **Attach Left**, **Attach Right**, and **Detach (Float)** action icons in the assistant top bar while preserving full conversation history across transitions.
+* **Feature 9: Web Research & Free Table Definition (Local MCP Servers)**:
+  * **Variant A: Web Fetch MCP Server (`FetchMcpServer` & `WebFetchTool`)**: In-process Model Context Protocol server implementing the standard `@modelcontextprotocol/server-fetch` specification in pure Dart. Fetches arbitrary web pages, cleans HTML into Markdown, and preserves HTML tables as GitHub-flavored Markdown tables.
+  * **Variant B: Web Search MCP Server (`WebSearchMcpServer` & `WebSearchTool`)**: Multi-provider search server supporting DuckDuckGo + Wikipedia OpenSearch fallback (zero API key / zero configuration out of the box), SerpApi (`SERPAPI_KEY` auto-loaded from `.env`), Serper.dev (`SERPER_API_KEY`), and custom REST endpoints.
+  * **Dynamic Table Creation (`GridCreateTableFromResearchTool`)**: AI tool `grid_create_table_from_web_research` parses Markdown tables or structured row objects from web research, saves dynamic tables to local storage (`AiGridDynamicStorage`), and activates them immediately in `AiGridController`.
+  * **Modular Feature Skill (`AiGridFeatureSkill.webResearch`)**: Added `webResearch` skill (`web_research`) with dedicated system prompt guidance, tool partitioning, and prompt suggestions in `AiGridAssistantPanel`.
+  * **Showcase Example**: Added Feature 9 interactive showcase gallery demo (`WebResearchExample`) with sample research presets (EV Models, Tech Market Cap, World GDP Leaders), custom URL ingestion, 1-click "Clear Table" reset, active search provider indicator badge, and live assistant integration.
+* **Assistant & DataGrid Stability Improvements**:
+  * Added an interactive **Stop / Cancel** button in the AI Assistant input bar and disabled suggestion chips while a prompt is actively executing to prevent duplicate concurrent agent runs.
+  * Ensured all row maps in `LocalAiGridDataSource`, `loadDynamicDatasource`, and inline cell editors are mutable copies, preventing `UnsupportedError: Cannot modify unmodifiable map` when editing constant or pre-seeded datasets.
+* **Upgraded Upstream Dependencies**:
+  * `fitgrid_plus`: `^0.1.2` (enhanced canvas grid performance and web stability).
+  * `material_ui`: `^1.11.0`.
+  * `dart_mcp_core`: `^1.5.11`.
+* **Testing & Quality**: 100% test pass rate across all unit and integration tests with zero analyzer warnings.
+
 ## 0.13.1
 
 * **Upstream Engine Alignment**: Upgraded core DataGrid dependency to [`fitgrid_plus: ^0.1.1`](https://pub.dev/packages/fitgrid_plus) incorporating:

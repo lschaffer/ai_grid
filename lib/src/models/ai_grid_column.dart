@@ -417,16 +417,24 @@ class AiGridColumn {
             : null,
         builder: effectiveBuilder,
         onCommit: (row, index, text) {
+          dynamic newValue;
           if (type == AiGridColumnType.number ||
               type == AiGridColumnType.currency) {
-            row[field] =
+            newValue =
                 num.tryParse(text.replaceAll(RegExp(r'[^0-9.-]'), '')) ?? text;
           } else if (type == AiGridColumnType.boolean) {
-            row[field] = text.toLowerCase() == 'true';
+            newValue = text.toLowerCase() == 'true';
           } else {
-            row[field] = text;
+            newValue = text;
           }
-          onChanged?.call(row[field], row);
+          try {
+            row[field] = newValue;
+            onChanged?.call(row[field], row);
+          } catch (_) {
+            final mutableRow = Map<String, dynamic>.from(row);
+            mutableRow[field] = newValue;
+            onChanged?.call(newValue, mutableRow);
+          }
         },
       );
     }

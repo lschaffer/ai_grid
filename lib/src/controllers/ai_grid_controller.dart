@@ -169,8 +169,72 @@ class AiGridController extends ChangeNotifier {
   bool _showColumnFilterRow = true;
   bool _showGroupPanel = true;
   bool _showAiAssistant = false;
+  AiGridAssistantDockMode _assistantDockMode = AiGridAssistantDockMode.floating;
+  double _assistantWidth = 400.0;
+  final List<Map<String, dynamic>> _assistantHistory = [];
   bool _isApplyingFilters = false;
   AiGridViewMode _viewMode = AiGridViewMode.grid;
+
+  /// Current docking mode of the AI Assistant panel on desktop viewports.
+  AiGridAssistantDockMode get assistantDockMode => _assistantDockMode;
+
+  /// Whether the AI Assistant is currently attached (docked) to the left or right side.
+  bool get isAssistantDocked =>
+      _assistantDockMode != AiGridAssistantDockMode.floating;
+
+  /// Current width in pixels when the AI Assistant is attached to the left or right side.
+  double get assistantWidth => _assistantWidth;
+
+  /// Conversation message history preserved across dock/float transitions.
+  List<Map<String, dynamic>> get assistantHistory => _assistantHistory;
+
+  /// Sets the docking mode of the AI Assistant ([AiGridAssistantDockMode.floating], [AiGridAssistantDockMode.left], or [AiGridAssistantDockMode.right]).
+  void setAssistantDockMode(
+    AiGridAssistantDockMode mode, {
+    bool openAssistant = true,
+    bool notify = true,
+  }) {
+    final modeChanged = _assistantDockMode != mode;
+    final visibilityChanged = openAssistant && !_showAiAssistant;
+    _assistantDockMode = mode;
+    if (openAssistant) {
+      _showAiAssistant = true;
+    }
+    if ((modeChanged || visibilityChanged) && notify) {
+      notifyListeners();
+    }
+  }
+
+  /// Attaches (docks) the AI Assistant to the left side of the DataGrid.
+  void dockAssistantLeft({bool openAssistant = true}) =>
+      setAssistantDockMode(
+        AiGridAssistantDockMode.left,
+        openAssistant: openAssistant,
+      );
+
+  /// Attaches (docks) the AI Assistant to the right side of the DataGrid.
+  void dockAssistantRight({bool openAssistant = true}) =>
+      setAssistantDockMode(
+        AiGridAssistantDockMode.right,
+        openAssistant: openAssistant,
+      );
+
+  /// Detaches the AI Assistant from the side and returns it to floating window mode.
+  void detachAssistant({bool notify = true}) => setAssistantDockMode(
+    AiGridAssistantDockMode.floating,
+    openAssistant: _showAiAssistant,
+    notify: notify,
+  );
+
+  /// Updates the width of the attached AI Assistant panel (clamped between 260 and 900 px).
+  void setAssistantWidth(double width, {bool notify = true}) {
+    final clamped = width.clamp(260.0, 900.0);
+    if ((_assistantWidth - clamped).abs() < 0.5) return;
+    _assistantWidth = clamped;
+    if (notify) {
+      notifyListeners();
+    }
+  }
 
   /// Current layout mode: [AiGridViewMode.grid] (DataGrid) or [AiGridViewMode.card] (responsive card feed).
   AiGridViewMode get viewMode => _viewMode;
@@ -1283,6 +1347,7 @@ class AiGridController extends ChangeNotifier {
     List<Map<String, dynamic>> rows,
   ) {
     _activeDynamicDatasource = descriptor;
+    final mutableRows = rows.map((r) => Map<String, dynamic>.from(r)).toList();
     final effectiveColumns = descriptor.isReadonly
         ? columns
               .map((c) => c.copyWith(editable: false, enableEditingMode: false))
@@ -1293,18 +1358,18 @@ class AiGridController extends ChangeNotifier {
     _columns = effectiveColumns;
     _dataSource = LocalAiGridDataSource(
       columns: effectiveColumns,
-      initialData: rows,
+      initialData: mutableRows,
     );
 
     if (_fitController != null) {
       _fitController!.columns.columns = effectiveColumns
           .map((c) => c.toFitGridColumn())
           .toList();
-      _fitController!.data.rows = rows;
+      _fitController!.data.rows = mutableRows;
     } else {
       _fitController = FitGridController<Map<String, dynamic>>(
         columns: effectiveColumns.map((c) => c.toFitGridColumn()).toList(),
-        rows: rows,
+        rows: mutableRows,
       );
     }
 
@@ -3063,6 +3128,8 @@ class AiGridController extends ChangeNotifier {
     return {
       ...fitState,
       'viewMode': _viewMode.name,
+      'assistantDockMode': _assistantDockMode.name,
+      'assistantWidth': _assistantWidth,
       'groupColumns': List<String>.from(activeGrouping),
       'showColumnFilterRow': _showColumnFilterRow,
       'showGroupPanel': _showGroupPanel,
@@ -3217,6 +3284,18 @@ class AiGridController extends ChangeNotifier {
         (m) => m.name == modeStr,
         orElse: () => AiGridViewMode.grid,
       );
+    }
+    if (settings.containsKey('assistantDockMode')) {
+      final dockStr = settings['assistantDockMode']?.toString();
+      _assistantDockMode = AiGridAssistantDockMode.values.firstWhere(
+        (m) => m.name == dockStr,
+        orElse: () => AiGridAssistantDockMode.floating,
+      );
+    }
+    if (settings['assistantWidth'] is num) {
+      _assistantWidth = (settings['assistantWidth'] as num)
+          .toDouble()
+          .clamp(260.0, 900.0);
     }
     if (settings.containsKey('showColumnFilterRow')) {
       _showColumnFilterRow = settings['showColumnFilterRow'] == true;

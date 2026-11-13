@@ -48,6 +48,10 @@ export 'src/models/ai_grid_feature_skill.dart';
 export 'src/widgets/ai_grid_context_menu.dart';
 export 'src/widgets/ai_grid_card_view.dart';
 export 'src/mcp/ai_grid_tools.dart';
+export 'src/mcp/internal_mcp_server.dart';
+export 'src/mcp/servers/fetch_mcp_server.dart';
+export 'src/mcp/servers/web_search_mcp_server.dart';
+export 'src/mcp/web_research_tools.dart';
 export 'src/config/ai_grid_settings_storage.dart';
 
 export 'package:file_saver/file_saver.dart';

@@ -7,7 +7,7 @@ packages:
       path: ".."
       relative: true
     source: path
-    version: "0.13.0"
+    version: "0.13.2"
   android_file_picker:
     dependency: transitive
     description:
@@ -20,10 +20,10 @@ packages:
     dependency: transitive
     description:
       name: anthropic_sdk_dart
-      sha256: "6b6b17e1ae153f990569c77fa479ba6f0488f17acf40b77ad7d4b71c3c9ccaab"
+      sha256: "07d22750f7e8032c35c1384c940ee608f71d777ea1e33e0596d6b514c51156d4"
       url: "https://pub.dev"
     source: hosted
-    version: "9.0.1"
+    version: "10.0.0"
   archive:
     dependency: transitive
     description:
@@ -116,10 +116,10 @@ packages:
     dependency: transitive
     description:
       name: dart_mcp_core
-      sha256: "46bc2f3cb9bc65f3d47add5eb05dc259d3718296c5cf23501e448065ae323bfc"
+      sha256: a5f5f53664392010e1eca45ad419d83910cbee2cfcf428174149c2a119121f45
       url: "https://pub.dev"
     source: hosted
-    version: "1.5.7"
+    version: "1.5.11"
   dbus:
     dependency: transitive
     description:
@@ -220,10 +220,10 @@ packages:
     dependency: transitive
     description:
       name: fitgrid_plus
-      sha256: "60d9e0b62b70f8b5376d525c8c5dfa61120a94b24eec20f029004e236cf2a0c9"
+      sha256: cdd065a998c6ab966f2538a23ea4a5566b02af7f6fe9c9f90a353f95d4b38f39
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.0"
+    version: "0.1.2"
   fixnum:
     dependency: transitive
     description:
@@ -264,10 +264,10 @@ packages:
     dependency: transitive
     description:
       name: googleai_dart
-      sha256: d2f4a2d10b017b4894d86958fde0aaac813568d00df6b9882a2ed877e7df724a
+      sha256: "0f706604df04bb316c9cd68f06acef33d3e2be4e17a9fe53f6458415e2e9d1de"
       url: "https://pub.dev"
     source: hosted
-    version: "13.0.0"
+    version: "13.1.0"
   hooks:
     dependency: transitive
     description:
@@ -384,10 +384,10 @@ packages:
     dependency: "direct main"
     description:
       name: material_ui
-      sha256: feb289df1e5f9ed9522f9fe3d909432a7f7bc76943f16abad09f80a16cd25196
+      sha256: "474c135fd46b56ff1d35ca982155e8863d28fbc6464d1192acf4ee53a738680e"
       url: "https://pub.dev"
     source: hosted
-    version: "1.9.0"
+    version: "1.11.0"
   meta:
     dependency: transitive
     description:
@@ -408,18 +408,18 @@ packages:
     dependency: transitive
     description:
       name: ollama_dart
-      sha256: "346f8c9578ac927bebd8be95c05855947be80f69d24752c2053cecf31eb4ac8a"
+      sha256: "55605625bb172718790dcf599753fa60767b9c9086dc3a44f72d8e3bbb44173a"
       url: "https://pub.dev"
     source: hosted
-    version: "4.0.0"
+    version: "5.0.0"
   openai_dart:
     dependency: transitive
     description:
       name: openai_dart
-      sha256: "40bbca48b592f6a0671501caf6082577a6afc7cc72a0af910580f0054609205a"
+      sha256: "3debd66810a3fd88d0f330e2551c17ce578a364d3b6545257746bf3bd85765b3"
       url: "https://pub.dev"
     source: hosted
-    version: "11.0.1"
+    version: "12.0.0"
   package_config:
     dependency: transitive
     description:

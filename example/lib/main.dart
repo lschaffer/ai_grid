@@ -11,6 +11,7 @@ import 'examples/excel_import_example.dart';
 import 'examples/data_auditor_example.dart';
 import 'examples/mobile_card_view_example.dart';
 import 'examples/contextual_ai_example.dart';
+import 'examples/web_research_example.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -90,6 +91,13 @@ enum ShowcaseDemo {
     subtitle: 'Right-click quick actions: analyze, explain, draft message',
     icon: Icons.menu_open_rounded,
     badge: 'NEW',
+  ),
+  webResearch(
+    id: 'web_research',
+    title: 'Feature 9: Web Research & Free Table Definition',
+    subtitle: 'Research web data via MCP web_search & web_fetch to create dynamic tables',
+    icon: Icons.travel_explore_rounded,
+    badge: 'NEW',
   );
 
   final String id;
@@ -128,6 +136,8 @@ enum ShowcaseDemo {
       case ShowcaseDemo.mobileCardView:
       case ShowcaseDemo.contextualAi:
         return AiGridFeatureSkill.cardView;
+      case ShowcaseDemo.webResearch:
+        return AiGridFeatureSkill.webResearch;
     }
   }
 }
@@ -162,6 +172,7 @@ class _AiGridShowcaseAppState extends State<AiGridShowcaseApp> {
       _activeSkills = {
         AiGridFeatureSkill.core,
         demo.primarySkill,
+        if (demo == ShowcaseDemo.webResearch) AiGridFeatureSkill.dynamicGrid,
       };
     });
   }
@@ -642,6 +653,13 @@ class ShowcaseGalleryShell extends StatelessWidget {
       case ShowcaseDemo.contextualAi:
         return ContextualAiExamplePage(
           key: ValueKey('demo_contextual_${activeSkills.length}'),
+          isDarkMode: isDarkMode,
+          onToggleTheme: onToggleTheme,
+          activeSkills: activeSkills,
+        );
+      case ShowcaseDemo.webResearch:
+        return WebResearchExamplePage(
+          key: ValueKey('demo_web_research_${activeSkills.length}'),
           isDarkMode: isDarkMode,
           onToggleTheme: onToggleTheme,
           activeSkills: activeSkills,

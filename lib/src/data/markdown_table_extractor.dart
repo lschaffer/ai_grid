@@ -6,6 +6,10 @@ class MarkdownTableExtractor {
   /// Checks whether the markdown content contains at least one markdown pipe table.
   static bool containsTable(String markdown) => extractFirst(markdown) != null;
 
+  /// Extracts the first markdown table or returns empty result if none found.
+  static MarkdownTableResult extract(String markdown) =>
+      extractFirst(markdown) ?? const MarkdownTableResult(columns: [], rows: []);
+
   /// Result of markdown table extraction containing columns and row maps.
   static MarkdownTableResult? extractFirst(String markdown) {
     final lines = markdown.split('\n');

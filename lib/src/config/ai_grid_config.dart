@@ -47,6 +47,29 @@ class AiGridEnvLoader {
     return _env[key] ?? defaultValue;
   }
 
+  /// Gets the configured SerpApi key from `.env` (`SERPAPI_KEY` or `SERP_API_KEY`), if present.
+  static String get serpApiKey {
+    final k1 = get('SERPAPI_KEY').trim();
+    if (k1.isNotEmpty) return k1;
+    return get('SERP_API_KEY').trim();
+  }
+
+  /// Gets the configured Serper.dev key from `.env` (`SERPER_API_KEY` or `SERPER_KEY`), if present.
+  static String get serperApiKey {
+    final k1 = get('SERPER_API_KEY').trim();
+    if (k1.isNotEmpty) return k1;
+    return get('SERPER_KEY').trim();
+  }
+
+  /// Gets the configured web search provider preference (`WEB_SEARCH_PROVIDER`) or auto-detects from keys.
+  static String get webSearchProvider {
+    final explicit = get('WEB_SEARCH_PROVIDER').trim().toLowerCase();
+    if (explicit.isNotEmpty) return explicit;
+    if (serpApiKey.isNotEmpty) return 'serpapi';
+    if (serperApiKey.isNotEmpty) return 'serper';
+    return 'duckduckgo';
+  }
+
   /// Creates a [LlmConfig] parsed from environment variables.
   static LlmConfig? createLlmConfigFromEnv() {
     var providerStr = get('LLM_PROVIDER').trim().toLowerCase();

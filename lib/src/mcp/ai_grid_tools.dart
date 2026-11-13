@@ -19,6 +19,7 @@ import '../models/ai_grid_smart_column.dart';
 import '../models/ai_grid_data_auditor.dart';
 import '../models/ai_grid_view_mode.dart';
 import '../models/ai_grid_feature_skill.dart';
+import 'web_research_tools.dart';
 
 /// Exposes all local tools and skill manifest for [AiGrid] control via MCP.
 class AiGridSkill {
@@ -79,6 +80,9 @@ class AiGridSkill {
           GridLoadDatasourceTool(controller),
           GridDeleteDatasourceTool(controller),
           GridFetchWebDataTool(controller),
+          WebFetchTool(),
+          WebSearchTool(),
+          GridCreateTableFromResearchTool(controller),
           GridExportDatasourceYamlTool(controller),
         ],
       ),
@@ -151,6 +155,21 @@ class AiGridSkill {
         tools: [
           GridSetViewModeTool(controller),
           GridExecuteContextActionTool(controller),
+        ],
+      ),
+      AiGridFeatureSkill.webResearch: SkillDefinition(
+        name: AiGridFeatureSkill.webResearch.id,
+        description: AiGridFeatureSkill.webResearch.description,
+        isAlwaysOn: false,
+        systemPrompt: _webResearchSystemPrompt,
+        tools: [
+          WebSearchTool(),
+          WebFetchTool(),
+          GridCreateTableFromResearchTool(controller),
+          GridCreateDynamicDatasourceTool(controller),
+          GridListDatasourcesTool(controller),
+          GridLoadDatasourceTool(controller),
+          GridFetchWebDataTool(controller),
         ],
       ),
     };
@@ -258,6 +277,9 @@ class AiGridSkill {
     }
     if (effectiveSkills.contains(AiGridFeatureSkill.cardView)) {
       buffer.writeln(_cardViewSystemPrompt);
+    }
+    if (effectiveSkills.contains(AiGridFeatureSkill.webResearch)) {
+      buffer.writeln(_webResearchSystemPrompt);
     }
 
     if (includeSkillGuide) {
@@ -409,6 +431,18 @@ VIEW MODES & CONTEXTUAL ACTIONS:
   ALWAYS use `grid_set_view_mode` with `view_mode`: "grid", "card", or "toggle".
 • When the user asks to trigger a contextual AI action on a specific record (e.g. "ask AI about order ORD-102", "draft email from row 3", "explain sales value in row 2", "filter similar records"):
   Use `grid_execute_context_action` with `action` ("ask_ai", "draft_message", "explain_value", "filter_similar", "copy_cell", "copy_row") and `row_index`.
+''';
+
+  static const String _webResearchSystemPrompt = '''
+WEB RESEARCH & FREE TABLE DEFINITION:
+• When the user asks to research a topic, discover data, find comparisons, or create a table from the web:
+  1. Call `web_search` AT MOST ONCE (or twice if needed) with a natural language query to find relevant URLs, articles, and rankings. DO NOT loop calling `web_search` repeatedly!
+  2. If a relevant URL is found, you may call `web_fetch` once on that URL to retrieve web page contents as Markdown, OR synthesize the structured dataset directly from the search snippets and your verified domain knowledge.
+  3. Extract or construct the tabular records into structured rows (`data`: array of JSON objects) and column definitions (`columns`: array of `{field, title, type: "text"|"number"|"currency"|"date"|"boolean"}`) or a `markdown_table` string.
+  4. Immediately call `grid_create_table_from_web_research` with `name`, `title`, and `data` (or `markdown_table`) to instantiate, persist, and display the table in the interactive DataGrid.
+• When the user gives a URL directly (e.g. "create table from https://..."):
+  Call `grid_create_table_from_web_research` with `url` (or call `web_fetch` first and pass the extracted `markdown_table` or `data` to `grid_create_table_from_web_research`).
+• CRITICAL: Never finish a web research request without calling `grid_create_table_from_web_research` so the table is rendered in the DataGrid!
 ''';
 
   /// Default backwards-compatible system prompt assembling all skills.
