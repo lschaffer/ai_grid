@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.3
+
+* **Dependency Upgrades**:
+  * Upgraded `dart_mcp_core` to `^1.5.12`.
+* **Documentation**:
+  * Updated `README.md` core engine links and references from `fitgrid_table` to [`fitgrid_plus`](https://pub.dev/packages/fitgrid_plus).
+
 ## 0.13.2
 
 * **Dockable & Resizable AI Assistant (`AiGridAssistantDockMode`)**:

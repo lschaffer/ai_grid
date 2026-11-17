@@ -1,6 +1,6 @@
 # AI Grid (`ai_grid`)
 
-[![pub version](https://img.shields.io/badge/pub-v0.10.0-blue.svg)](https://pub.dev/packages/ai_grid)
+[![pub version](https://img.shields.io/badge/pub-v0.13.3-blue.svg)](https://pub.dev/packages/ai_grid)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Flutter](https://img.shields.io/badge/Flutter-%3E%3D3.24.0-02569B.svg?logo=flutter)](https://flutter.dev)
 [![WASM Ready](https://img.shields.io/badge/WebAssembly-WASM%20Compatible-success.svg)](https://flutter.dev/to/wasm)
@@ -19,7 +19,7 @@
 
 ![AI Grid Pivot Grid & Side-by-Side Chart](https://raw.githubusercontent.com/lschaffer/ai_grid/main/ai_grid_example_pivot.gif)
 
-* **Grid Engine**: Powered by **[fitgrid_table](https://pub.dev/packages/fitgrid_table)** — measuring your content instead of guessing widths, painting cells via direct canvas rendering (~3ms frame times on 1M rows), sticky hierarchical row grouping, isolate multi-sort, and summary footers.
+* **Grid Engine**: Powered by **[fitgrid_plus](https://pub.dev/packages/fitgrid_plus)** — measuring your content instead of guessing widths, painting cells via direct canvas rendering (~3ms frame times on 1M rows), sticky hierarchical row grouping, isolate multi-sort, and summary footers.
 * **AI Agent & Tool Orchestration**: Powered by **[dart_mcp_core](https://pub.dev/packages/dart_mcp_core)** — exposing structured MCP local tools for real-time schema introspection, precise in-engine math calculations, multi-column filtering, and natural language table operations.
 * **Coding Agent Ready**: Includes a standardized [`SKILL.md`](./SKILL.md) compatible with Claude Code, Antigravity, Cursor, Windsurf, Roo, and other autonomous coding agents for instant API discovery and integration.
 
@@ -208,7 +208,7 @@ Instantly generate, inspect, and interact with dynamic DataGrids from external f
 ### 9. ↔️ Interactive Column Resizing & Width Policies
 * **Drag-to-Resize**: Hovering between column headers reveals draggable divider handles to interactively adjust column widths.
 * **Auto-Fit on Double-Click**: Double-clicking any column divider handle or choosing "Size to fit" in the column menu auto-fits the column to its actual cell content.
-* **Flexible Sizing Policies**: Configure `columnWidth` with any policy from [fitgrid_table](https://pub.dev/packages/fitgrid_table#column-widths):
+* **Flexible Sizing Policies**: Configure `columnWidth` with any policy from [fitgrid_plus](https://pub.dev/packages/fitgrid_plus#column-widths):
   * `FitGridColumnWidth.auto(min: 80, max: 300)` — dynamic content-based measurement.
   * `FitGridColumnWidth.fixed(120)` — pinned exact pixel width.
   * `FitGridColumnWidth.flex(1, min: 140)` — proportional flex share of remaining grid width.
@@ -358,8 +358,8 @@ Add `ai_grid` to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  ai_grid: ^0.12.0
-  material_ui: ^1.8.0
+  ai_grid: ^0.13.3
+  material_ui: ^1.11.0
 ```
 
 *(Note for local development: If using local checkouts, path dependencies can be specified via dependency overrides).*
