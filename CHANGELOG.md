@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.4
+
+* **Upstream Engine & Dependency Upgrades**:
+  * Upgraded `fitgrid_plus` to `^0.1.3` (incorporating DevExtreme-style `AsyncPagedFitGridPlusDataSource` for asynchronous server-side pagination, multi-column sorting, structured column filtering, global search, and remote CRUD hooks).
+  * Upgraded `dart_mcp_core` to `^1.5.15`.
+  * Upgraded `material_ui` to `^1.11.1`.
+
 ## 0.13.3
 
 * **Dependency Upgrades**:
