@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.13.5
+
+* **Mobile Full-Screen Dialogs & Responsive Layouts**:
+  * Updated `AiGridPivotChooserDialog`, `AiGridColumnEditorDialog`, `AiGridColumnsEditorDialog`, and `AiGridDataAuditorDialog` to render full-screen (`Dialog.fullscreen`) on mobile viewports (`< 600px`).
+  * Fixed header row overflow and squished horizontal split layout in `AiGridPivotChooserDialog` on mobile by switching to a clean vertical scrollable layout with accessible field search, row/column/data measure zones, and chart options.
+  * Cleaned up UI labels across dialogs (removed unnecessary `(DevExtreme Style)` suffixes).
+* **Upstream Engine & Dependency Upgrades**:
+  * Upgraded `fitgrid_plus` to `^0.1.4`.
+  * Upgraded `dart_mcp_core` to `^1.5.17`.
+  * Aligned `material_ui` imports across core and test files for Flutter 3.47+ compatibility.
+
 ## 0.13.4
 
 * **Upstream Engine & Dependency Upgrades**:

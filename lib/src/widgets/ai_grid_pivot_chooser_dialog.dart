@@ -341,6 +341,7 @@ class _AiGridPivotChooserDialogState extends State<AiGridPivotChooserDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final isMobile = MediaQuery.sizeOf(context).width < 600;
 
     final filteredColumns = _availableColumns.where((col) {
       if (_searchFilter.isEmpty) return true;
@@ -348,6 +349,408 @@ class _AiGridPivotChooserDialogState extends State<AiGridPivotChooserDialog> {
       return col.title.toLowerCase().contains(q) ||
           col.field.toLowerCase().contains(q);
     }).toList();
+
+    Widget buildPresetsSection() {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'Quick Presets',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              color: isDark ? Colors.grey[400] : Colors.grey[700],
+            ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              ActionChip(
+                visualDensity: VisualDensity.compact,
+                avatar: const Icon(
+                  Icons.auto_awesome,
+                  size: 14,
+                  color: Color(0xFF0078D4),
+                ),
+                label: const Text(
+                  'Category x Region',
+                  style: TextStyle(fontSize: 10),
+                ),
+                onPressed: () => _applyPreset(
+                  rows: ['Category', 'SubCategory'],
+                  columns: ['Region'],
+                  values: const [
+                    AiGridPivotValueConfig(
+                      columnId: 'Sales',
+                      aggregation: AiGridPivotAggregation.sum,
+                    ),
+                    AiGridPivotValueConfig(
+                      columnId: 'Profit',
+                      aggregation: AiGridPivotAggregation.sum,
+                    ),
+                  ],
+                ),
+              ),
+              ActionChip(
+                visualDensity: VisualDensity.compact,
+                avatar: const Icon(
+                  Icons.pie_chart_outline,
+                  size: 14,
+                  color: Color(0xFF107C41),
+                ),
+                label: const Text(
+                  'Segment x Ship',
+                  style: TextStyle(fontSize: 10),
+                ),
+                onPressed: () => _applyPreset(
+                  rows: ['Segment'],
+                  columns: ['ShipMode'],
+                  values: const [
+                    AiGridPivotValueConfig(
+                      columnId: 'Sales',
+                      aggregation: AiGridPivotAggregation.sum,
+                    ),
+                    AiGridPivotValueConfig(
+                      columnId: 'Quantity',
+                      aggregation: AiGridPivotAggregation.sum,
+                    ),
+                  ],
+                  chartType: AiGridPivotChartType.groupedBar,
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+
+    Widget buildAvailableFieldCard(AiGridColumn col) {
+      final isNumeric =
+          col.type == AiGridColumnType.number ||
+          col.type == AiGridColumnType.currency;
+      final isMeasure = isNumeric && !isCodeOrId(col.field);
+
+      return Card(
+        margin: const EdgeInsets.symmetric(vertical: 2.5),
+        elevation: 0.5,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 8,
+            vertical: 4,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                isMeasure
+                    ? Icons.calculate
+                    : (isCodeOrId(col.field)
+                          ? Icons.fingerprint
+                          : Icons.text_fields),
+                size: 15,
+                color: isMeasure
+                    ? Colors.teal
+                    : (isCodeOrId(col.field)
+                          ? Colors.orange
+                          : Colors.indigo),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      col.title,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      isMeasure
+                          ? 'Measure'
+                          : (isCodeOrId(col.field)
+                                ? 'Identifier'
+                                : 'Dimension'),
+                      style: TextStyle(
+                        fontSize: 9,
+                        color: isMeasure
+                            ? Colors.teal
+                            : (isCodeOrId(col.field)
+                                  ? Colors.orange
+                                  : Colors.grey[600]),
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'Add to area',
+                icon: const Icon(
+                  Icons.add_circle_outline,
+                  size: 18,
+                ),
+                padding: EdgeInsets.zero,
+                onSelected: (target) {
+                  setState(() {
+                    if (target == 'row' &&
+                        !_rowFieldIds.contains(col.field)) {
+                      _rowFieldIds.add(col.field);
+                    } else if (target == 'col' &&
+                        !_columnFieldIds.contains(col.field)) {
+                      _columnFieldIds.add(col.field);
+                    } else if (target == 'data') {
+                      _values.add(
+                        AiGridPivotValueConfig(
+                          columnId: col.field,
+                          aggregation: isNumeric
+                              ? AiGridPivotAggregation.sum
+                              : AiGridPivotAggregation.count,
+                        ),
+                      );
+                    }
+                  });
+                },
+                itemBuilder: (context) => [
+                  const PopupMenuItem(
+                    value: 'row',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.table_rows,
+                          size: 16,
+                          color: Colors.blue,
+                        ),
+                        SizedBox(width: 8),
+                        Text('Add to Row Fields'),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'col',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.view_column,
+                          size: 16,
+                          color: Colors.indigo,
+                        ),
+                        SizedBox(width: 8),
+                        Text('Add to Column Fields'),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'data',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.calculate,
+                          size: 16,
+                          color: Colors.teal,
+                        ),
+                        SizedBox(width: 8),
+                        Text('Add to Data / Measures'),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    Widget buildSearchBox() {
+      return TextField(
+        decoration: InputDecoration(
+          hintText: 'Search fields...',
+          prefixIcon: const Icon(Icons.search, size: 18),
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(
+            vertical: 8,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(6),
+          ),
+        ),
+        onChanged: (val) => setState(() => _searchFilter = val),
+      );
+    }
+
+    Widget buildOptionsWrap() {
+      return Wrap(
+        spacing: 12,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Checkbox(
+                value: _showChart,
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                onChanged: (v) => setState(() => _showChart = v ?? false),
+              ),
+              const SizedBox(width: 4),
+              const Text(
+                'Auto-create Chart',
+                style: TextStyle(fontSize: 12),
+              ),
+            ],
+          ),
+          if (_showChart)
+            DropdownButton<AiGridPivotChartType>(
+              value: _chartType,
+              isDense: true,
+              underline: const SizedBox.shrink(),
+              style: TextStyle(
+                fontSize: 12,
+                color: theme.colorScheme.onSurface,
+              ),
+              items: AiGridPivotChartType.values.map((t) {
+                return DropdownMenuItem(
+                  value: t,
+                  child: Text(t.displayName),
+                );
+              }).toList(),
+              onChanged: (t) {
+                if (t != null) {
+                  setState(() => _chartType = t);
+                }
+              },
+            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Checkbox(
+                value: _showColumnTotals,
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                onChanged: (v) => setState(
+                  () => _showColumnTotals = v ?? true,
+                ),
+              ),
+              const SizedBox(width: 4),
+              const Text(
+                'Grand Totals',
+                style: TextStyle(fontSize: 12),
+              ),
+            ],
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Checkbox(
+                value: _groupByRows,
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                onChanged: (v) => setState(
+                  () => _groupByRows = v ?? true,
+                ),
+              ),
+              const SizedBox(width: 4),
+              const Text(
+                'Hierarchical Grouping',
+                style: TextStyle(fontSize: 12),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+
+    if (isMobile) {
+      return Dialog.fullscreen(
+        child: Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              icon: const Icon(Icons.close),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+            title: const Text(
+              'Pivot Table Field Chooser',
+              overflow: TextOverflow.ellipsis,
+            ),
+            actions: [
+              if (widget.controller.isPivotActive)
+                IconButton(
+                  icon: const Icon(Icons.undo, color: Colors.redAccent),
+                  tooltip: 'Reset to Normal Table',
+                  onPressed: _reset,
+                ),
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: FilledButton.tonalIcon(
+                  icon: const Icon(Icons.check, size: 16),
+                  label: const Text('Apply'),
+                  onPressed: _apply,
+                ),
+              ),
+            ],
+          ),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                buildPresetsSection(),
+                const SizedBox(height: 12),
+                const Divider(height: 1),
+                const SizedBox(height: 10),
+                Text(
+                  'Available Fields',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.grey[400] : Colors.grey[700],
+                  ),
+                ),
+                const SizedBox(height: 6),
+                buildSearchBox(),
+                const SizedBox(height: 8),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 200),
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: filteredColumns.length,
+                    itemBuilder: (context, idx) =>
+                        buildAvailableFieldCard(filteredColumns[idx]),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                _buildZone(
+                  title: 'Row Fields (Tree & Vertical Grouping)',
+                  icon: Icons.table_rows,
+                  color: Colors.blue.shade700,
+                  items: _rowFieldIds,
+                  onRemove: (id) => setState(() => _rowFieldIds.remove(id)),
+                ),
+                const SizedBox(height: 10),
+                _buildZone(
+                  title: 'Column Fields (Horizontal Breakdown)',
+                  icon: Icons.view_column,
+                  color: Colors.indigo.shade700,
+                  items: _columnFieldIds,
+                  onRemove: (id) => setState(() => _columnFieldIds.remove(id)),
+                ),
+                const SizedBox(height: 10),
+                _buildDataMeasuresZone(shrinkWrap: true),
+                const SizedBox(height: 10),
+                const Divider(),
+                buildOptionsWrap(),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -375,13 +778,15 @@ class _AiGridPivotChooserDialogState extends State<AiGridPivotChooserDialog> {
                     size: 22,
                   ),
                   const SizedBox(width: 10),
-                  Text(
-                    'Pivot Table Field Chooser',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+                  Expanded(
+                    child: Text(
+                      'Pivot Table Field Chooser',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  const Spacer(),
                   IconButton(
                     icon: const Icon(Icons.close, size: 20),
                     splashRadius: 18,
@@ -412,74 +817,7 @@ class _AiGridPivotChooserDialogState extends State<AiGridPivotChooserDialog> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          'Quick Presets (DevExtreme Style)',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: isDark ? Colors.grey[400] : Colors.grey[700],
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          children: [
-                            ActionChip(
-                              visualDensity: VisualDensity.compact,
-                              avatar: const Icon(
-                                Icons.auto_awesome,
-                                size: 14,
-                                color: Color(0xFF0078D4),
-                              ),
-                              label: const Text(
-                                'Category x Region',
-                                style: TextStyle(fontSize: 10),
-                              ),
-                              onPressed: () => _applyPreset(
-                                rows: ['Category', 'SubCategory'],
-                                columns: ['Region'],
-                                values: const [
-                                  AiGridPivotValueConfig(
-                                    columnId: 'Sales',
-                                    aggregation: AiGridPivotAggregation.sum,
-                                  ),
-                                  AiGridPivotValueConfig(
-                                    columnId: 'Profit',
-                                    aggregation: AiGridPivotAggregation.sum,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            ActionChip(
-                              visualDensity: VisualDensity.compact,
-                              avatar: const Icon(
-                                Icons.pie_chart_outline,
-                                size: 14,
-                                color: Color(0xFF107C41),
-                              ),
-                              label: const Text(
-                                'Segment x Ship',
-                                style: TextStyle(fontSize: 10),
-                              ),
-                              onPressed: () => _applyPreset(
-                                rows: ['Segment'],
-                                columns: ['ShipMode'],
-                                values: const [
-                                  AiGridPivotValueConfig(
-                                    columnId: 'Sales',
-                                    aggregation: AiGridPivotAggregation.sum,
-                                  ),
-                                  AiGridPivotValueConfig(
-                                    columnId: 'Quantity',
-                                    aggregation: AiGridPivotAggregation.sum,
-                                  ),
-                                ],
-                                chartType: AiGridPivotChartType.groupedBar,
-                              ),
-                            ),
-                          ],
-                        ),
+                        buildPresetsSection(),
                         const SizedBox(height: 10),
                         const Divider(height: 1),
                         const SizedBox(height: 8),
@@ -492,174 +830,13 @@ class _AiGridPivotChooserDialogState extends State<AiGridPivotChooserDialog> {
                           ),
                         ),
                         const SizedBox(height: 6),
-                        TextField(
-                          decoration: InputDecoration(
-                            hintText: 'Search fields...',
-                            prefixIcon: const Icon(Icons.search, size: 18),
-                            isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(
-                              vertical: 8,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          onChanged: (val) =>
-                              setState(() => _searchFilter = val),
-                        ),
+                        buildSearchBox(),
                         const SizedBox(height: 8),
                         Expanded(
                           child: ListView.builder(
                             itemCount: filteredColumns.length,
-                            itemBuilder: (context, idx) {
-                              final col = filteredColumns[idx];
-                              final isNumeric =
-                                  col.type == AiGridColumnType.number ||
-                                  col.type == AiGridColumnType.currency;
-                              final isMeasure =
-                                  isNumeric && !isCodeOrId(col.field);
-
-                              return Card(
-                                margin: const EdgeInsets.symmetric(
-                                  vertical: 2.5,
-                                ),
-                                elevation: 0.5,
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 4,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        isMeasure
-                                            ? Icons.calculate
-                                            : (isCodeOrId(col.field)
-                                                  ? Icons.fingerprint
-                                                  : Icons.text_fields),
-                                        size: 15,
-                                        color: isMeasure
-                                            ? Colors.teal
-                                            : (isCodeOrId(col.field)
-                                                  ? Colors.orange
-                                                  : Colors.indigo),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              col.title,
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w500,
-                                              ),
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                            Text(
-                                              isMeasure
-                                                  ? 'Measure'
-                                                  : (isCodeOrId(col.field)
-                                                        ? 'Identifier'
-                                                        : 'Dimension'),
-                                              style: TextStyle(
-                                                fontSize: 9,
-                                                color: isMeasure
-                                                    ? Colors.teal
-                                                    : (isCodeOrId(col.field)
-                                                          ? Colors.orange
-                                                          : Colors.grey[600]),
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      PopupMenuButton<String>(
-                                        tooltip: 'Add to area',
-                                        icon: const Icon(
-                                          Icons.add_circle_outline,
-                                          size: 18,
-                                        ),
-                                        padding: EdgeInsets.zero,
-                                        onSelected: (target) {
-                                          setState(() {
-                                            if (target == 'row' &&
-                                                !_rowFieldIds.contains(
-                                                  col.field,
-                                                )) {
-                                              _rowFieldIds.add(col.field);
-                                            } else if (target == 'col' &&
-                                                !_columnFieldIds.contains(
-                                                  col.field,
-                                                )) {
-                                              _columnFieldIds.add(col.field);
-                                            } else if (target == 'data') {
-                                              _values.add(
-                                                AiGridPivotValueConfig(
-                                                  columnId: col.field,
-                                                  aggregation: isNumeric
-                                                      ? AiGridPivotAggregation
-                                                            .sum
-                                                      : AiGridPivotAggregation
-                                                            .count,
-                                                ),
-                                              );
-                                            }
-                                          });
-                                        },
-                                        itemBuilder: (context) => [
-                                          const PopupMenuItem(
-                                            value: 'row',
-                                            child: Row(
-                                              children: [
-                                                Icon(
-                                                  Icons.table_rows,
-                                                  size: 16,
-                                                  color: Colors.blue,
-                                                ),
-                                                SizedBox(width: 8),
-                                                Text('Add to Row Fields'),
-                                              ],
-                                            ),
-                                          ),
-                                          const PopupMenuItem(
-                                            value: 'col',
-                                            child: Row(
-                                              children: [
-                                                Icon(
-                                                  Icons.view_column,
-                                                  size: 16,
-                                                  color: Colors.indigo,
-                                                ),
-                                                SizedBox(width: 8),
-                                                Text('Add to Column Fields'),
-                                              ],
-                                            ),
-                                          ),
-                                          const PopupMenuItem(
-                                            value: 'data',
-                                            child: Row(
-                                              children: [
-                                                Icon(
-                                                  Icons.calculate,
-                                                  size: 16,
-                                                  color: Colors.teal,
-                                                ),
-                                                SizedBox(width: 8),
-                                                Text('Add to Data / Measures'),
-                                              ],
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
+                            itemBuilder: (context, idx) =>
+                                buildAvailableFieldCard(filteredColumns[idx]),
                           ),
                         ),
                       ],
@@ -702,90 +879,7 @@ class _AiGridPivotChooserDialogState extends State<AiGridPivotChooserDialog> {
                           const Divider(),
 
                           // Options Row: Chart & Totals
-                          Wrap(
-                            spacing: 12,
-                            runSpacing: 6,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Checkbox(
-                                    value: _showChart,
-                                    visualDensity: VisualDensity.compact,
-                                    materialTapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    onChanged: (v) =>
-                                        setState(() => _showChart = v ?? false),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  const Text(
-                                    'Auto-create Chart',
-                                    style: TextStyle(fontSize: 12),
-                                  ),
-                                ],
-                              ),
-                              if (_showChart)
-                                DropdownButton<AiGridPivotChartType>(
-                                  value: _chartType,
-                                  isDense: true,
-                                  underline: const SizedBox.shrink(),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: theme.colorScheme.onSurface,
-                                  ),
-                                  items: AiGridPivotChartType.values.map((t) {
-                                    return DropdownMenuItem(
-                                      value: t,
-                                      child: Text(t.displayName),
-                                    );
-                                  }).toList(),
-                                  onChanged: (t) {
-                                    if (t != null) {
-                                      setState(() => _chartType = t);
-                                    }
-                                  },
-                                ),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Checkbox(
-                                    value: _showColumnTotals,
-                                    visualDensity: VisualDensity.compact,
-                                    materialTapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    onChanged: (v) => setState(
-                                      () => _showColumnTotals = v ?? true,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  const Text(
-                                    'Grand Totals',
-                                    style: TextStyle(fontSize: 12),
-                                  ),
-                                ],
-                              ),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Checkbox(
-                                    value: _groupByRows,
-                                    visualDensity: VisualDensity.compact,
-                                    materialTapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    onChanged: (v) => setState(
-                                      () => _groupByRows = v ?? true,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  const Text(
-                                    'Hierarchical Grouping',
-                                    style: TextStyle(fontSize: 12),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
+                          buildOptionsWrap(),
                         ],
                       ),
                     ),
@@ -913,7 +1007,86 @@ class _AiGridPivotChooserDialogState extends State<AiGridPivotChooserDialog> {
     );
   }
 
-  Widget _buildDataMeasuresZone() {
+  Widget _buildDataMeasuresZone({bool shrinkWrap = false}) {
+    Widget buildMeasureItem(int idx) {
+      final val = _values[idx];
+      return Container(
+        margin: const EdgeInsets.symmetric(vertical: 3),
+        padding: const EdgeInsets.symmetric(
+          horizontal: 8,
+          vertical: 4,
+        ),
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: Colors.grey.withAlpha(60)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                _columnTitle(val.columnId),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            // Aggregation Selector Dropdown
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              decoration: BoxDecoration(
+                color: Colors.teal.withAlpha(25),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: DropdownButton<AiGridPivotAggregation>(
+                value: val.aggregation,
+                underline: const SizedBox.shrink(),
+                isDense: true,
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: Colors.teal,
+                  fontWeight: FontWeight.bold,
+                ),
+                items: AiGridPivotAggregation.values.map((agg) {
+                  return DropdownMenuItem(
+                    value: agg,
+                    child: Text(agg.displayName),
+                  );
+                }).toList(),
+                onChanged: (newAgg) {
+                  if (newAgg != null) {
+                    setState(() {
+                      _values[idx] = val.copyWith(
+                        aggregation: newAgg,
+                      );
+                    });
+                  }
+                },
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton(
+              icon: const Icon(
+                Icons.remove_circle_outline,
+                size: 16,
+                color: Colors.redAccent,
+              ),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(
+                minWidth: 24,
+                minHeight: 24,
+              ),
+              tooltip: 'Remove',
+              onPressed: () {
+                setState(() => _values.removeAt(idx));
+              },
+            ),
+          ],
+        ),
+      );
+    }
+
     return Container(
       decoration: BoxDecoration(
         border: Border.all(color: Colors.grey.withAlpha(80)),
@@ -922,6 +1095,7 @@ class _AiGridPivotChooserDialogState extends State<AiGridPivotChooserDialog> {
       padding: const EdgeInsets.all(8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: shrinkWrap ? MainAxisSize.min : MainAxisSize.max,
         children: [
           Row(
             children: [
@@ -942,100 +1116,43 @@ class _AiGridPivotChooserDialogState extends State<AiGridPivotChooserDialog> {
           ),
           const SizedBox(height: 6),
           if (_values.isEmpty)
-            Expanded(
-              child: Center(
-                child: Text(
-                  'No measures selected. Add numeric fields from left.',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Colors.grey[500],
-                    fontStyle: FontStyle.italic,
-                  ),
-                ),
-              ),
+            shrinkWrap
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      'No measures selected. Add numeric fields above.',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.grey[500],
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  )
+                : Expanded(
+                    child: Center(
+                      child: Text(
+                        'No measures selected. Add numeric fields from left.',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Colors.grey[500],
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
+                    ),
+                  )
+          else if (shrinkWrap)
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var idx = 0; idx < _values.length; idx++)
+                  buildMeasureItem(idx),
+              ],
             )
           else
             Expanded(
               child: ListView.builder(
                 itemCount: _values.length,
-                itemBuilder: (context, idx) {
-                  final val = _values[idx];
-                  return Container(
-                    margin: const EdgeInsets.symmetric(vertical: 3),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).cardColor,
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: Colors.grey.withAlpha(60)),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            _columnTitle(val.columnId),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                        // Aggregation Selector Dropdown
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          decoration: BoxDecoration(
-                            color: Colors.teal.withAlpha(25),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: DropdownButton<AiGridPivotAggregation>(
-                            value: val.aggregation,
-                            underline: const SizedBox.shrink(),
-                            isDense: true,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: Colors.teal,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            items: AiGridPivotAggregation.values.map((agg) {
-                              return DropdownMenuItem(
-                                value: agg,
-                                child: Text(agg.displayName),
-                              );
-                            }).toList(),
-                            onChanged: (newAgg) {
-                              if (newAgg != null) {
-                                setState(() {
-                                  _values[idx] = val.copyWith(
-                                    aggregation: newAgg,
-                                  );
-                                });
-                              }
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        IconButton(
-                          icon: const Icon(
-                            Icons.remove_circle_outline,
-                            size: 16,
-                            color: Colors.redAccent,
-                          ),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(
-                            minWidth: 24,
-                            minHeight: 24,
-                          ),
-                          tooltip: 'Remove',
-                          onPressed: () {
-                            setState(() => _values.removeAt(idx));
-                          },
-                        ),
-                      ],
-                    ),
-                  );
-                },
+                itemBuilder: (context, idx) => buildMeasureItem(idx),
               ),
             ),
         ],

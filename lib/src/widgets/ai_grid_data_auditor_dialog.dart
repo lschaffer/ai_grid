@@ -107,67 +107,71 @@ class _AiGridDataAuditorDialogState extends State<AiGridDataAuditorDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final isMobile = MediaQuery.sizeOf(context).width < 600;
 
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 820, maxHeight: 720),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Header
-              _buildHeader(context),
-              const SizedBox(height: 16),
+    Widget buildBodyContent() {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!isMobile) ...[
+            _buildHeader(context),
+            const SizedBox(height: 16),
+          ],
 
-              // Quality Score & Metric Cards
-              _buildScoreOverview(context),
-              const SizedBox(height: 16),
+          // Quality Score & Metric Cards
+          _buildScoreOverview(context, isMobile: isMobile),
+          const SizedBox(height: 16),
 
-              if (_lastAppliedMessage != null) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
+          if (_lastAppliedMessage != null) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 10,
+              ),
+              decoration: BoxDecoration(
+                color: colorScheme.primaryContainer.withValues(alpha: 0.4),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: colorScheme.primary.withValues(alpha: 0.3),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.check_circle_outline_rounded,
+                    size: 18,
+                    color: colorScheme.primary,
                   ),
-                  decoration: BoxDecoration(
-                    color: colorScheme.primaryContainer.withValues(alpha: 0.4),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: colorScheme.primary.withValues(alpha: 0.3),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _lastAppliedMessage!,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: colorScheme.onPrimaryContainer,
+                      ),
                     ),
                   ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.check_circle_outline_rounded,
-                        size: 18,
-                        color: colorScheme.primary,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          _lastAppliedMessage!,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: colorScheme.onPrimaryContainer,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-              ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
 
-              // Issues List Header
+          // Issues List Header
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   const Icon(Icons.rule_folder_outlined, size: 18),
                   const SizedBox(width: 8),
-                  Expanded(
+                  Flexible(
                     child: Text(
                       'Detected Data Quality Issues (${_report.issueCount})',
                       style: theme.textTheme.titleMedium?.copyWith(
@@ -176,57 +180,107 @@ class _AiGridDataAuditorDialogState extends State<AiGridDataAuditorDialog> {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  if (_report.hasIssues)
-                    FilledButton.icon(
-                      icon: _isCleaning
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(Icons.auto_fix_high_rounded, size: 16),
-                      label: const Text('Clean All Anomalies (1-Click)'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF107C41),
-                        foregroundColor: Colors.white,
-                      ),
-                      onPressed: _isCleaning ? null : _applyCleanAll,
-                    ),
                 ],
               ),
-              const SizedBox(height: 10),
-
-              // Issues View
-              Expanded(
-                child: _report.hasIssues
-                    ? ListView.separated(
-                        itemCount: _report.issues.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 8),
-                        itemBuilder: (context, idx) {
-                          return _buildIssueTile(context, _report.issues[idx]);
-                        },
-                      )
-                    : _buildCleanState(context),
-              ),
-
-              const SizedBox(height: 16),
-              // Footer
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  OutlinedButton(
-                    onPressed: () =>
-                        Navigator.of(context).pop(_cumulativeResult),
-                    child: const Text('Done'),
+              if (_report.hasIssues)
+                FilledButton.icon(
+                  icon: _isCleaning
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.auto_fix_high_rounded, size: 16),
+                  label: Text(
+                    isMobile ? 'Clean All' : 'Clean All Anomalies (1-Click)',
                   ),
-                ],
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF107C41),
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: _isCleaning ? null : _applyCleanAll,
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+
+          // Issues View
+          Expanded(
+            child: _report.hasIssues
+                ? ListView.separated(
+                    itemCount: _report.issues.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (context, idx) {
+                      return _buildIssueTile(context, _report.issues[idx]);
+                    },
+                  )
+                : _buildCleanState(context),
+          ),
+
+          if (!isMobile) ...[
+            const SizedBox(height: 16),
+            // Footer
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                OutlinedButton(
+                  onPressed: () =>
+                      Navigator.of(context).pop(_cumulativeResult),
+                  child: const Text('Done'),
+                ),
+              ],
+            ),
+          ],
+        ],
+      );
+    }
+
+    if (isMobile) {
+      return Dialog.fullscreen(
+        child: Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              icon: const Icon(Icons.close_rounded),
+              onPressed: () => Navigator.of(context).pop(_cumulativeResult),
+            ),
+            title: const Text(
+              'AI Data Quality Auditor',
+              overflow: TextOverflow.ellipsis,
+            ),
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.refresh_rounded),
+                tooltip: 'Re-audit Data',
+                onPressed: _isCleaning ? null : _refreshReport,
+              ),
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: TextButton(
+                  onPressed: () =>
+                      Navigator.of(context).pop(_cumulativeResult),
+                  child: const Text('Done'),
+                ),
               ),
             ],
           ),
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: buildBodyContent(),
+          ),
+        ),
+      );
+    }
+
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 820, maxHeight: 720),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: buildBodyContent(),
         ),
       ),
     );
@@ -285,7 +339,7 @@ class _AiGridDataAuditorDialogState extends State<AiGridDataAuditorDialog> {
     );
   }
 
-  Widget _buildScoreOverview(BuildContext context) {
+  Widget _buildScoreOverview(BuildContext context, {bool isMobile = false}) {
     final theme = Theme.of(context);
     final score = _report.qualityScore;
 
@@ -305,6 +359,28 @@ class _AiGridDataAuditorDialogState extends State<AiGridDataAuditorDialog> {
       gradeText = 'Critical Quality Deficit';
     }
 
+    final statsPills = Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      children: [
+        _buildStatPill(
+          'Critical',
+          '${_report.criticalIssues}',
+          Colors.red.shade700,
+        ),
+        _buildStatPill(
+          'Warnings',
+          '${_report.warningIssues}',
+          Colors.orange.shade800,
+        ),
+        _buildStatPill(
+          'Clean %',
+          '${((_report.cleanRows / (_report.totalRows == 0 ? 1 : _report.totalRows)) * 100).toInt()}%',
+          Colors.teal,
+        ),
+      ],
+    );
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -312,104 +388,94 @@ class _AiGridDataAuditorDialogState extends State<AiGridDataAuditorDialog> {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: scoreColor.withValues(alpha: 0.25)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Circular Score Meter
-          SizedBox(
-            width: 72,
-            height: 72,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                CircularProgressIndicator(
-                  value: score / 100.0,
-                  strokeWidth: 7,
-                  backgroundColor: scoreColor.withValues(alpha: 0.2),
-                  color: scoreColor,
-                ),
-                Text(
-                  '$score%',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: scoreColor,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 18),
-
-          // Rating details
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 4,
+          Row(
+            children: [
+              // Circular Score Meter
+              SizedBox(
+                width: isMobile ? 56 : 72,
+                height: isMobile ? 56 : 72,
+                child: Stack(
+                  alignment: Alignment.center,
                   children: [
+                    CircularProgressIndicator(
+                      value: score / 100.0,
+                      strokeWidth: isMobile ? 5.5 : 7,
+                      backgroundColor: scoreColor.withValues(alpha: 0.2),
+                      color: scoreColor,
+                    ),
                     Text(
-                      gradeText,
+                      '$score%',
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
+                        fontSize: isMobile ? 14 : null,
                         color: scoreColor,
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: scoreColor.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        '${_report.cleanRows}/${_report.totalRows} clean rows',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: scoreColor,
-                        ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  'Scored across completeness, format consistency, type uniformity, and distribution boundaries.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
+              ),
+              const SizedBox(width: 16),
 
-          // Summary Stats Pills
-          Wrap(
-            spacing: 8,
-            children: [
-              _buildStatPill(
-                'Critical',
-                '${_report.criticalIssues}',
-                Colors.red.shade700,
+              // Rating details
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        Text(
+                          gradeText,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: scoreColor,
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: scoreColor.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            '${_report.cleanRows}/${_report.totalRows} clean rows',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: scoreColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Scored across completeness, format consistency, type uniformity, and distribution boundaries.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
               ),
-              _buildStatPill(
-                'Warnings',
-                '${_report.warningIssues}',
-                Colors.orange.shade800,
-              ),
-              _buildStatPill(
-                'Clean %',
-                '${((_report.cleanRows / (_report.totalRows == 0 ? 1 : _report.totalRows)) * 100).toInt()}%',
-                Colors.teal,
-              ),
+
+              if (!isMobile) statsPills,
             ],
           ),
+          if (isMobile) ...[
+            const SizedBox(height: 12),
+            statsPills,
+          ],
         ],
       ),
     );

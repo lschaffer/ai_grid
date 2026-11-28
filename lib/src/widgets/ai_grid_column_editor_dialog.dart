@@ -249,6 +249,370 @@ class _AiGridColumnEditorDialogState extends State<AiGridColumnEditorDialog> {
     final effectiveEditorType = compatibleEditors.contains(_selectedEditorType)
         ? _selectedEditorType!
         : compatibleEditors.first;
+    final isMobile = MediaQuery.sizeOf(context).width < 600;
+
+    Widget buildFormFields(EdgeInsets padding) {
+      return SingleChildScrollView(
+        padding: padding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Column Caption
+            Text(
+              'Column Caption / Header Name *',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 6),
+            TextFormField(
+              controller: _titleController,
+              decoration: InputDecoration(
+                hintText: 'e.g. Valuation (\$M)',
+                isDense: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
+                ),
+              ),
+              validator: (v) {
+                if (v == null || v.trim().isEmpty) {
+                  return 'Column caption cannot be empty';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 16),
+
+            // Data Type Dropdown
+            Text(
+              'Data Type',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 6),
+            DropdownButtonFormField<AiGridColumnType>(
+              initialValue: _selectedType,
+              decoration: InputDecoration(
+                isDense: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+              ),
+              items: const [
+                DropdownMenuItem(
+                  value: AiGridColumnType.text,
+                  child: Text('Text'),
+                ),
+                DropdownMenuItem(
+                  value: AiGridColumnType.number,
+                  child: Text('Number'),
+                ),
+                DropdownMenuItem(
+                  value: AiGridColumnType.date,
+                  child: Text('Date'),
+                ),
+                DropdownMenuItem(
+                  value: AiGridColumnType.datetime,
+                  child: Text('Date & Time'),
+                ),
+                DropdownMenuItem(
+                  value: AiGridColumnType.currency,
+                  child: Text('Currency'),
+                ),
+                DropdownMenuItem(
+                  value: AiGridColumnType.boolean,
+                  child: Text('Boolean (True / False)'),
+                ),
+                DropdownMenuItem(
+                  value: AiGridColumnType.select,
+                  child: Text('Select Options'),
+                ),
+              ],
+              onChanged: (val) {
+                if (val != null && val != _selectedType) {
+                  setState(() {
+                    _selectedType = val;
+                    _selectedEditorType = _defaultEditorForType(
+                      val,
+                    );
+                  });
+                }
+              },
+            ),
+            const SizedBox(height: 16),
+
+            // Editable Switch & Editor Type (dependent on data type)
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? const Color(0xFF282832)
+                    : const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF383848)
+                      : const Color(0xFFE2E8F0),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment:
+                              CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Allow Editing (Inline & Form)',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: theme.colorScheme.onSurface,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Enables inline cell/row editing and form updates',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: theme.colorScheme.outline,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Switch(
+                        value: _editable,
+                        onChanged: (v) =>
+                            setState(() => _editable = v),
+                      ),
+                    ],
+                  ),
+                  if (_editable) ...[
+                    const Divider(height: 18),
+                    Text(
+                      'Editor Control Type (derived from datatype)',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    DropdownButtonFormField<AiGridEditorType>(
+                      initialValue: effectiveEditorType,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                      ),
+                      items: compatibleEditors.map((e) {
+                        return DropdownMenuItem(
+                          value: e,
+                          child: Text(_formatEditorTypeName(e)),
+                        );
+                      }).toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          setState(() => _selectedEditorType = val);
+                        }
+                      },
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Validation Rules
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 8,
+              ),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? const Color(0xFF282832)
+                    : const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF383848)
+                      : const Color(0xFFE2E8F0),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Required Field (Validation)',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Disallows empty or blank values when saving edits',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: theme.colorScheme.outline,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Switch(
+                    value: _required,
+                    onChanged: (v) => setState(() => _required = v),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Width & Max Width (Rexz) Constraints
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Default Width (px)',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      TextFormField(
+                        controller: _widthController,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        decoration: InputDecoration(
+                          hintText: 'e.g. 140',
+                          isDense: true,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          contentPadding:
+                              const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 12,
+                              ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Max Width (px)',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      TextFormField(
+                        controller: _maxWidthController,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        decoration: InputDecoration(
+                          hintText: 'e.g. 350 (None)',
+                          isDense: true,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          contentPadding:
+                              const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 12,
+                              ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (isMobile) {
+      return Dialog.fullscreen(
+        child: Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              icon: const Icon(Icons.close_rounded),
+              onPressed: () => Navigator.of(context).pop(false),
+            ),
+            title: Text(
+              'Edit Column: ${widget.field}',
+              overflow: TextOverflow.ellipsis,
+            ),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: FilledButton.tonalIcon(
+                  icon: _isSaving
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.check_rounded, size: 18),
+                  label: Text(_isSaving ? 'Saving...' : 'Save'),
+                  onPressed: _isSaving ? null : _handleSave,
+                ),
+              ),
+            ],
+          ),
+          body: Form(
+            key: _formKey,
+            child: buildFormFields(const EdgeInsets.all(16)),
+          ),
+        ),
+      );
+    }
 
     return Center(
       child: Material(
@@ -328,328 +692,8 @@ class _AiGridColumnEditorDialogState extends State<AiGridColumnEditorDialog> {
 
                 // Form Body
                 Flexible(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Column Caption
-                        Text(
-                          'Column Caption / Header Name *',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        TextFormField(
-                          controller: _titleController,
-                          decoration: InputDecoration(
-                            hintText: 'e.g. Valuation (\$M)',
-                            isDense: true,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 12,
-                            ),
-                          ),
-                          validator: (v) {
-                            if (v == null || v.trim().isEmpty) {
-                              return 'Column caption cannot be empty';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Data Type Dropdown
-                        Text(
-                          'Data Type',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        DropdownButtonFormField<AiGridColumnType>(
-                          initialValue: _selectedType,
-                          decoration: InputDecoration(
-                            isDense: true,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                          ),
-                          items: const [
-                            DropdownMenuItem(
-                              value: AiGridColumnType.text,
-                              child: Text('Text'),
-                            ),
-                            DropdownMenuItem(
-                              value: AiGridColumnType.number,
-                              child: Text('Number'),
-                            ),
-                            DropdownMenuItem(
-                              value: AiGridColumnType.date,
-                              child: Text('Date'),
-                            ),
-                            DropdownMenuItem(
-                              value: AiGridColumnType.datetime,
-                              child: Text('Date & Time'),
-                            ),
-                            DropdownMenuItem(
-                              value: AiGridColumnType.currency,
-                              child: Text('Currency'),
-                            ),
-                            DropdownMenuItem(
-                              value: AiGridColumnType.boolean,
-                              child: Text('Boolean (True / False)'),
-                            ),
-                            DropdownMenuItem(
-                              value: AiGridColumnType.select,
-                              child: Text('Select Options'),
-                            ),
-                          ],
-                          onChanged: (val) {
-                            if (val != null && val != _selectedType) {
-                              setState(() {
-                                _selectedType = val;
-                                _selectedEditorType = _defaultEditorForType(
-                                  val,
-                                );
-                              });
-                            }
-                          },
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Editable Switch & Editor Type (dependent on data type)
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? const Color(0xFF282832)
-                                : const Color(0xFFF8FAFC),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: isDark
-                                  ? const Color(0xFF383848)
-                                  : const Color(0xFFE2E8F0),
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          'Allow Editing (Inline & Form)',
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                            color: theme.colorScheme.onSurface,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          'Enables inline cell/row editing and form updates',
-                                          style: TextStyle(
-                                            fontSize: 11.5,
-                                            color: theme.colorScheme.outline,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  Switch(
-                                    value: _editable,
-                                    onChanged: (v) =>
-                                        setState(() => _editable = v),
-                                  ),
-                                ],
-                              ),
-                              if (_editable) ...[
-                                const Divider(height: 18),
-                                Text(
-                                  'Editor Control Type (derived from datatype)',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                DropdownButtonFormField<AiGridEditorType>(
-                                  initialValue: effectiveEditorType,
-                                  decoration: InputDecoration(
-                                    isDense: true,
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 10,
-                                    ),
-                                  ),
-                                  items: compatibleEditors.map((e) {
-                                    return DropdownMenuItem(
-                                      value: e,
-                                      child: Text(_formatEditorTypeName(e)),
-                                    );
-                                  }).toList(),
-                                  onChanged: (val) {
-                                    if (val != null) {
-                                      setState(() => _selectedEditorType = val);
-                                    }
-                                  },
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Validation Rules
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? const Color(0xFF282832)
-                                : const Color(0xFFF8FAFC),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: isDark
-                                  ? const Color(0xFF383848)
-                                  : const Color(0xFFE2E8F0),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Required Field (Validation)',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: theme.colorScheme.onSurface,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      'Disallows empty or blank values when saving edits',
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        color: theme.colorScheme.outline,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Switch(
-                                value: _required,
-                                onChanged: (v) => setState(() => _required = v),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Width & Max Width (Rexz) Constraints
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Default Width (px)',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  TextFormField(
-                                    controller: _widthController,
-                                    keyboardType: TextInputType.number,
-                                    inputFormatters: [
-                                      FilteringTextInputFormatter.digitsOnly,
-                                    ],
-                                    decoration: InputDecoration(
-                                      hintText: 'e.g. 140',
-                                      isDense: true,
-                                      border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      contentPadding:
-                                          const EdgeInsets.symmetric(
-                                            horizontal: 12,
-                                            vertical: 12,
-                                          ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Max Width (px)',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  TextFormField(
-                                    controller: _maxWidthController,
-                                    keyboardType: TextInputType.number,
-                                    inputFormatters: [
-                                      FilteringTextInputFormatter.digitsOnly,
-                                    ],
-                                    decoration: InputDecoration(
-                                      hintText: 'e.g. 350 (None)',
-                                      isDense: true,
-                                      border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      contentPadding:
-                                          const EdgeInsets.symmetric(
-                                            horizontal: 12,
-                                            vertical: 12,
-                                          ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
+                  child: buildFormFields(
+                    const EdgeInsets.fromLTRB(24, 20, 24, 16),
                   ),
                 ),
 

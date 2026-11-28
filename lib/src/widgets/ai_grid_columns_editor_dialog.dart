@@ -671,6 +671,7 @@ class _AiGridColumnsEditorDialogState extends State<AiGridColumnsEditorDialog> {
     final activeDesc = widget.controller.activeDynamicDatasource;
 
     final screenSize = MediaQuery.sizeOf(context);
+    final isMobile = screenSize.width < 600;
     final dialogWidth = math.min(screenSize.width - 40, 980.0);
     final dialogHeight = math.min(screenSize.height - 56, 620.0);
 
@@ -679,6 +680,149 @@ class _AiGridColumnsEditorDialogState extends State<AiGridColumnsEditorDialog> {
           (r) => r['editable'] == true || r['editable']?.toString() == 'true',
         )
         .length;
+
+    Widget buildToolbar() {
+      return Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 8,
+        ),
+        color: isDark
+            ? const Color(0xFF25252E)
+            : const Color(0xFFF8FAFC),
+        child: Row(
+          children: [
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(6),
+                ),
+              ),
+              icon: const Icon(Icons.add, size: 16),
+              label: const Text(
+                'Add Column',
+                style: TextStyle(fontSize: 12.5),
+              ),
+              onPressed: _isSaving ? null : _handleAddColumn,
+            ),
+            const SizedBox(width: 8),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(6),
+                ),
+              ),
+              icon: const Icon(Icons.restart_alt_rounded, size: 16),
+              label: const Text(
+                'Reset',
+                style: TextStyle(fontSize: 12),
+              ),
+              onPressed: _isSaving ? null : _handleReset,
+            ),
+            if (!isMobile) ...[
+              const Spacer(),
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colorScheme.primary.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: colorScheme.primary.withValues(alpha: 0.2),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        size: 14,
+                        color: colorScheme.primary,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          'Click checkboxes & dropdowns directly, or double-click cells to edit text/width',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: isDark
+                                ? const Color(0xFFCBD5E1)
+                                : const Color(0xFF334155),
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    if (isMobile) {
+      return Dialog.fullscreen(
+        child: Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              icon: const Icon(Icons.close_rounded),
+              onPressed: () => Navigator.of(context).pop(false),
+            ),
+            title: const Text(
+              'Columns Editor',
+              overflow: TextOverflow.ellipsis,
+            ),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: FilledButton.tonalIcon(
+                  icon: _isSaving
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.check_rounded, size: 18),
+                  label: Text(_isSaving ? 'Saving...' : 'Apply'),
+                  onPressed: _isSaving ? null : _handleSave,
+                ),
+              ),
+            ],
+          ),
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              buildToolbar(),
+              const Divider(height: 1),
+              Expanded(
+                child: AiGrid(
+                  controller: _editorController,
+                  dataSource: _editorDataSource,
+                  showToolbar: false,
+                  enableAiAssistant: false,
+                  dynamicGrid: false,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return Center(
       child: Material(
@@ -755,95 +899,7 @@ class _AiGridColumnsEditorDialogState extends State<AiGridColumnsEditorDialog> {
               const Divider(height: 1),
 
               // 2. Toolbar
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 8,
-                ),
-                color: isDark
-                    ? const Color(0xFF25252E)
-                    : const Color(0xFFF8FAFC),
-                child: Row(
-                  children: [
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                      ),
-                      icon: const Icon(Icons.add, size: 16),
-                      label: const Text(
-                        'Add Column',
-                        style: TextStyle(fontSize: 12.5),
-                      ),
-                      onPressed: _isSaving ? null : _handleAddColumn,
-                    ),
-                    const SizedBox(width: 8),
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                      ),
-                      icon: const Icon(Icons.restart_alt_rounded, size: 16),
-                      label: const Text(
-                        'Reset',
-                        style: TextStyle(fontSize: 12),
-                      ),
-                      onPressed: _isSaving ? null : _handleReset,
-                    ),
-                    const Spacer(),
-                    Flexible(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colorScheme.primary.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                            color: colorScheme.primary.withValues(alpha: 0.2),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.info_outline,
-                              size: 14,
-                              color: colorScheme.primary,
-                            ),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                'Click checkboxes & dropdowns directly, or double-click cells to edit text/width',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: isDark
-                                      ? const Color(0xFFCBD5E1)
-                                      : const Color(0xFF334155),
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              buildToolbar(),
               const Divider(height: 1),
 
               // 3. Inner Interactive AiGrid Table
