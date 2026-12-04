@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.6
+
+* **Upstream Engine & Dependency Upgrades**:
+  * Upgraded `fitgrid_plus` to `^0.1.5` (incorporating the interactive DevExtreme-style Filter Builder, bottom Filter Panel, custom filter operations, `filterSyncEnabled`, and programmatic `filter(filterExpr)` / `getCombinedFilter()` / `clearFilter()` API, re-exported through `ai_grid`).
+  * Upgraded `dart_mcp_core` to `^1.5.20`.
+  * Upgraded `material_ui` to `^1.12.0`.
+  * Upgraded `intl` to `^0.20.3`, `file_picker` to `^13.4.1`, `archive` to `^4.7.1`, and `xml` to `^7.2.0`.
+
 ## 0.13.5
 
 * **Mobile Full-Screen Dialogs & Responsive Layouts**:
